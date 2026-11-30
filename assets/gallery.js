@@ -104,7 +104,7 @@ export function createGallery(React, ReactDOM) {
   }
 
   function ImageCard({ entry, index, total, onClose, onNavigate, onRelated, onRecord }) {
-    const dialog = useRef(null), menuButton = useRef(null), swipe = useRef(null);
+    const dialog = useRef(null), menuButton = useRef(null), swipe = useRef(null), stage = useRef(null);
     const [face, setFace] = useState(entry.asset.id), [zoomed, setZoomed] = useState(false);
     const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 760px)').matches);
     const [menuOpen, setMenuOpen] = useState(false);
@@ -119,6 +119,7 @@ export function createGallery(React, ReactDOM) {
       return () => media.removeEventListener('change', update);
     }, []);
     useEffect(() => { setFace(entry.asset.id); setZoomed(false); setMenuOpen(false); }, [entry.asset.id]);
+    useEffect(() => { stage.current?.scrollTo(0, 0); }, [image.id, zoomed]);
     useEffect(() => {
       const previousFocus = document.activeElement, previousOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
@@ -169,8 +170,8 @@ export function createGallery(React, ReactDOM) {
         'Ver ficha bibliográfica'));
     return ReactDOM.createPortal(h('dialog', {
       className: 'hlp-image-card', ref: dialog,
-      'aria-labelledby': mobile ? undefined : 'hlp-image-title', 'aria-label': mobile ? entry.title : undefined,
-      onCancel: event => { event.preventDefault(); if (mobile && menuOpen) closeMenu(); else onClose(); },
+      'aria-label': entry.title,
+      onCancel: event => { event.preventDefault(); if (menuOpen) closeMenu(); else onClose(); },
       onClick: event => { if (event.target === event.currentTarget) onClose(); },
       onKeyDown: event => {
         if (event.target.closest('input, select, textarea')) return;
@@ -181,11 +182,14 @@ export function createGallery(React, ReactDOM) {
     }, h('div', { className: 'hlp-image-card-layout' },
       h('button', { type: 'button', className: 'hlp-image-close', onClick: onClose,
         'aria-label': 'Cerrar imagen', autoFocus: true }, '×'),
-      mobile && h('button', { type: 'button', className: 'hlp-image-mobile-menu-button', ref: menuButton,
+      h('button', { type: 'button', className: 'hlp-image-mobile-menu-button', ref: menuButton,
         'aria-label': 'Opciones de imagen y datos', 'aria-expanded': menuOpen,
-        'aria-controls': 'hlp-mobile-image-menu', onClick: () => menuOpen ? closeMenu() : setMenuOpen(true) }, 'Menú'),
+        'aria-controls': 'hlp-mobile-image-menu', onClick: () => menuOpen ? closeMenu() : setMenuOpen(true), title: 'Opciones de imagen y datos' },
+        h('svg', { viewBox: '0 0 24 24', width: 22, height: 22, fill: 'none', stroke: 'currentColor',
+          strokeWidth: 1.7, strokeLinecap: 'round', 'aria-hidden': true },
+          h('path', { d: 'M4 6h16M4 12h16M4 18h16' }))),
       h('section', { className: 'hlp-image-presentation', 'aria-label': 'Imagen y vistas vinculadas' },
-        h('div', { className: `hlp-image-stage ${zoomed ? 'is-zoomed' : ''}`, tabIndex: 0,
+        h('div', { className: `hlp-image-stage ${zoomed ? 'is-zoomed' : ''}`, ref: stage, tabIndex: 0,
           'aria-label': mobile ? 'Imagen. Deslizá hacia los lados para recorrer los resultados.' : 'Imagen. Usá las flechas del teclado para recorrer los resultados.',
           onTouchStart: event => {
             swipe.current = mobile && !zoomed && event.touches.length === 1
@@ -199,10 +203,8 @@ export function createGallery(React, ReactDOM) {
             const touch = event.changedTouches[0], dx = touch.clientX - start.x, dy = touch.clientY - start.y;
             if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - start.time < 800) navigate(dx < 0 ? 1 : -1);
           },
-        }, h(Photograph, { key: image.id, image, title: entry.title, large: true, zoomed })),
-        !mobile && tools),
-      !mobile && information,
-      mobile && menuOpen && h(React.Fragment, null,
+        }, h(Photograph, { key: image.id, image, title: entry.title, large: true, zoomed }))),
+      menuOpen && h(React.Fragment, null,
         h('div', { className: 'hlp-mobile-menu-scrim', onClick: closeMenu, 'aria-hidden': true }),
         h('section', { id: 'hlp-mobile-image-menu', className: 'hlp-mobile-image-menu', role: 'region',
           'aria-label': 'Opciones de imagen y datos' },
