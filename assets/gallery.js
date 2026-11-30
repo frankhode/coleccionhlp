@@ -135,21 +135,42 @@ export function createGallery(React, ReactDOM) {
     const closeMenu = () => { setMenuOpen(false); menuButton.current?.focus({ preventScroll: true }); };
     const navigate = delta => { setMenuOpen(false); onNavigate(delta); };
     const related = (kind, term) => onRelated(kind, term, record, !!analytic);
-    const tools = h(React.Fragment, null,
-      h('div', { className: 'hlp-image-controls' },
-        h('button', { type: 'button', disabled: index === 0, onClick: () => navigate(-1),
-          'aria-label': 'Imagen anterior' }, 'Anterior'),
-        h('span', { 'aria-live': 'polite' }, `${index + 1} / ${total}`),
-        h('button', { type: 'button', 'aria-pressed': zoomed,
-          onClick: () => { setZoomed(value => !value); setMenuOpen(false); } }, zoomed ? 'Ajustar' : 'Ampliar'),
-        h('button', { type: 'button', disabled: index === total - 1, onClick: () => navigate(1),
-          'aria-label': 'Imagen siguiente' }, 'Siguiente')),
-      entry.images.length > 1 && h('div', { className: 'hlp-image-faces', 'aria-label': 'Vistas de la pieza' },
-        entry.images.map((item, position) => h('button', { key: item.id, type: 'button',
-          'aria-pressed': item.id === image.id,
-          onClick: () => { setFace(item.id); setZoomed(false); setMenuOpen(false); } },
-        h(Photograph, { image: item, title: '' }),
-        h('span', null, faceNames[item.face] || `Imagen ${position + 1}`)))));
+    const selectFace = id => { setFace(id); setZoomed(false); setMenuOpen(false); };
+    const viewName = (item, position) => {
+      const name = faceNames[item.face] || `Imagen ${position + 1}`;
+      const siblings = entry.images.filter(view => view.face === item.face);
+      return siblings.length > 1 && faceNames[item.face]
+        ? `${name} ${siblings.findIndex(view => view.id === item.id) + 1}` : name;
+    };
+    const icon = path => h('svg', { viewBox: '0 0 24 24', width: 21, height: 21,
+      fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round',
+      strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d: path }));
+    const toolbar = h('header', { className: 'hlp-image-toolbar', 'aria-label': 'Controles de imagen' },
+      h('button', { type: 'button', className: 'hlp-image-mobile-menu-button', ref: menuButton,
+        'aria-label': 'Ficha de la imagen', 'aria-expanded': menuOpen,
+        'aria-controls': 'hlp-mobile-image-menu', onClick: () => menuOpen ? closeMenu() : setMenuOpen(true),
+        title: 'Ficha de la imagen' }, icon('M4 6h16M4 12h16M4 18h16')),
+      h('div', { className: 'hlp-image-toolbar-tools' },
+        h('div', { className: 'hlp-image-controls', role: 'group', 'aria-label': 'Navegación y zoom' },
+          h('button', { type: 'button', disabled: index === 0, onClick: () => navigate(-1),
+            'aria-label': 'Imagen anterior', title: 'Imagen anterior' }, icon('M14 6l-6 6 6 6')),
+          h('span', { className: 'hlp-image-position', 'aria-live': 'polite' }, `${index + 1} / ${total}`),
+          h('button', { type: 'button', disabled: index === total - 1, onClick: () => navigate(1),
+            'aria-label': 'Imagen siguiente', title: 'Imagen siguiente' }, icon('M10 6l6 6-6 6')),
+          h('button', { type: 'button', 'aria-pressed': zoomed, 'aria-label': zoomed ? 'Ajustar imagen' : 'Ampliar imagen',
+            title: zoomed ? 'Ajustar imagen' : 'Ampliar imagen',
+            onClick: () => { setZoomed(value => !value); setMenuOpen(false); } },
+            icon(zoomed ? 'M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5' : 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5L21 21M8 10.5h5M10.5 8v5'))),
+        entry.images.length > 1 && h(React.Fragment, null,
+          h('div', { className: 'hlp-image-faces', role: 'group', 'aria-label': 'Vistas de la pieza' },
+            entry.images.map((item, position) => h('button', { key: item.id, type: 'button',
+              'aria-pressed': item.id === image.id, onClick: () => selectFace(item.id),
+              title: viewName(item, position) }, viewName(item, position)))),
+          h('select', { className: 'hlp-image-face-select', 'aria-label': 'Vista de la pieza', value: image.id,
+            onChange: event => selectFace(event.target.value) },
+            entry.images.map((item, position) => h('option', { key: item.id, value: item.id }, viewName(item, position)))))),
+      h('button', { type: 'button', className: 'hlp-image-close', onClick: onClose,
+        'aria-label': 'Cerrar imagen', title: 'Cerrar imagen', autoFocus: true }, icon('M6 6l12 12M18 6L6 18')));
     const information = h('aside', { className: 'hlp-image-information' },
       h('h2', { id: 'hlp-image-title' }, entry.title),
       author && h('button', { type: 'button', className: 'hlp-image-author',
@@ -180,14 +201,7 @@ export function createGallery(React, ReactDOM) {
         }
       },
     }, h('div', { className: 'hlp-image-card-layout' },
-      h('button', { type: 'button', className: 'hlp-image-close', onClick: onClose,
-        'aria-label': 'Cerrar imagen', autoFocus: true }, '×'),
-      h('button', { type: 'button', className: 'hlp-image-mobile-menu-button', ref: menuButton,
-        'aria-label': 'Opciones de imagen y datos', 'aria-expanded': menuOpen,
-        'aria-controls': 'hlp-mobile-image-menu', onClick: () => menuOpen ? closeMenu() : setMenuOpen(true), title: 'Opciones de imagen y datos' },
-        h('svg', { viewBox: '0 0 24 24', width: 22, height: 22, fill: 'none', stroke: 'currentColor',
-          strokeWidth: 1.7, strokeLinecap: 'round', 'aria-hidden': true },
-          h('path', { d: 'M4 6h16M4 12h16M4 18h16' }))),
+      toolbar,
       h('section', { className: 'hlp-image-presentation', 'aria-label': 'Imagen y vistas vinculadas' },
         h('div', { className: `hlp-image-stage ${zoomed ? 'is-zoomed' : ''}`, ref: stage, tabIndex: 0,
           'aria-label': mobile ? 'Imagen. Deslizá hacia los lados para recorrer los resultados.' : 'Imagen. Usá las flechas del teclado para recorrer los resultados.',
@@ -207,10 +221,10 @@ export function createGallery(React, ReactDOM) {
       menuOpen && h(React.Fragment, null,
         h('div', { className: 'hlp-mobile-menu-scrim', onClick: closeMenu, 'aria-hidden': true }),
         h('section', { id: 'hlp-mobile-image-menu', className: 'hlp-mobile-image-menu', role: 'region',
-          'aria-label': 'Opciones de imagen y datos' },
-        h('header', { className: 'hlp-mobile-menu-heading' }, h('strong', null, 'Imagen y datos'),
+          'aria-label': 'Ficha de la imagen' },
+        h('header', { className: 'hlp-mobile-menu-heading' }, h('strong', null, 'Ficha de la imagen'),
           h('button', { type: 'button', className: 'hlp-mobile-menu-close', onClick: closeMenu, 'aria-label': 'Cerrar menú de imagen' }, '×')),
-        h('div', { className: 'hlp-mobile-menu-content' }, tools, information))))), document.body);
+        h('div', { className: 'hlp-mobile-menu-content' }, information))))), document.body);
   }
 
   return function Gallery({ records, analytics, filters, version, onRelated, onRecord, onClear, gallerySize = 'medium' }) {
