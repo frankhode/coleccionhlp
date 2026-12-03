@@ -1,10 +1,11 @@
+import { openBoxCatalog } from './box-catalog.js?v=20261203-boxes';
 import { config } from './config.js';
 import { createGallery } from './gallery.js?v=20261130-viewer-toolbar';
 import { createCatalogControls, installMenuDismissal } from './catalog-controls.js?v=20261130-viewer-toolbar';
 import { openDatabase, WorkspaceStore, Workspace, createWorkspace, exclusive, ConflictError } from './store.js';
 import { GitHub } from './github.js';
 import { LocalImages } from './images.js';
-import { BrowserAPI } from './api.js';
+import { BrowserAPI } from './api.js?v=20261203-boxes';
 
 const nativeFetch = window.fetch.bind(window);
 const baseURL = new URL('./', location.href);
@@ -56,6 +57,7 @@ function renderToolbar() {
   const folder = button(folderBusy ? 'Conectando carpeta…' : localImages.files.size ? 'Cambiar carpeta de altas' : 'Conectar carpeta de altas', connectFolder);
   folder.disabled = folderBusy; toolbar.append(folder);
   if (workspace) {
+    toolbar.append(button('Catalogador de cajas', () => launchBoxCatalog()));
     toolbar.append(button('Borrador y respaldo', draftMenu));
     const publish = button('Publicar cambios', publishChanges, 'hlp-publish');
     publish.disabled = !workspace.value.dirty || workspace.publishing; toolbar.append(publish);
@@ -63,6 +65,12 @@ function renderToolbar() {
     toolbar.append(button('Salir', () => { github.token = ''; location.assign(publicHref); }));
   } else toolbar.append(link(admin ? 'Volver a la consulta' : 'Administración', admin ? publicHref : './index.html?admin=1'));
 }
+
+function launchBoxCatalog(initialBox = '') {
+  if (!workspace) return;
+  openBoxCatalog({ workspace, api, localImages, initialBox, onClose: renderToolbar });
+}
+window.HLP_OPEN_BOX_CATALOG = launchBoxCatalog;
 
 async function ensureStore() {
   if (!store) store = new WorkspaceStore(await openDatabase());
@@ -161,7 +169,7 @@ async function mount() {
   window.HLP_CREATE_CATALOG_CONTROLS = createCatalogControls;
   installMenuDismissal(document);
   window.HLP_LOCAL_IMAGE = image => localImages.url(api.value.assets[image.id] || image);
-  const script = document.createElement('script'); script.src = new URL('assets/legacy.js?v=20261130-viewer-toolbar', baseURL);
+  const script = document.createElement('script'); script.src = new URL('assets/legacy.js?v=20261203-boxes', baseURL);
   script.onload = () => window.HLP_MOUNT();
   script.onerror = () => say('No se pudo cargar la interfaz. Recargá la página.');
   document.body.append(script);

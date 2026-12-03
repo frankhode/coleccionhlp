@@ -152,6 +152,16 @@ export class BrowserAPI {
         if (method === 'POST' && options.body instanceof FormData) {
           const sys = options.body.get('sys')?.trim();
           const analyticId = options.body.get('analyticId')?.trim();
+          const catalogRecordId = options.body.get('catalogRecordId')?.trim();
+          const catalogFace = options.body.get('face')?.trim() || 'front';
+          const findCatalogRecord = state => (state.data.catalogRecords || []).find(record => record.id === catalogRecordId);
+          const validateCatalogRecord = state => {
+            const record = findCatalogRecord(state);
+            if (!record || (record.alephSys || record.barcode || record.identifier) !== sys) throw new Error('La ficha no existe o el barcode no corresponde al destino de las imágenes.');
+            if (!['front', 'back', 'other-detail'].includes(catalogFace)) throw new Error('Elegí frente, reverso o detalle.');
+            return record;
+          };
+          if (catalogRecordId) validateCatalogRecord(value.state);
           const findAnalytic = state => (state.data.analyticRecords || []).find(record => record.id === analyticId);
           const validateAnalytic = state => {
             const analytic = findAnalytic(state);
@@ -168,6 +178,7 @@ export class BrowserAPI {
           await this.workspace.mutate(next => {
             // Revalidate after conversion, in case another edit changed the target.
             const analytic = analyticId ? validateAnalytic(next.state) : null;
+            const catalogRecord = catalogRecordId ? validateCatalogRecord(next.state) : null;
             const used = new Set(Object.values(next.assets).map(a => a.path.toLocaleLowerCase('es')));
             let order = Math.max(-1, ...Object.values(next.assets).filter(a => a.sys === sys).map(a => a.sortOrder));
             for (const { file, blob, width, height } of converted) {
@@ -175,7 +186,14 @@ export class BrowserAPI {
               const path = imagePath(sys, file.name, used); used.add(path.toLocaleLowerCase('es'));
               next.files[path] = blob;
               next.assets[id] = { id, sys, originalName: file.name, originalPath: file.webkitRelativePath?.split('/').slice(1).join('/') || '', path, contentType: 'image/webp', sizeBytes: blob.size, originalSizeBytes: file.size, width, height, sortOrder: ++order, label: '', pairId: null, face: '', createdAt: new Date().toISOString(), createdBy: this.actor.name };
+              if (catalogRecord) Object.assign(next.assets[id], { catalogRecordId, face: catalogFace });
               createdIds.push(id);
+            }
+            if (catalogRecord) {
+              next.history.push({ id: crypto.randomUUID(), action: `Imágenes de la fotografía ${catalogRecord.barcode || catalogRecord.identifier}`, snapshot: copy(next.state.data), created_at: new Date().toISOString(), created_by: this.actor.name });
+              next.history = next.history.slice(-12);
+              catalogRecord.updatedAt = new Date().toISOString();
+              next.state = { ...next.state, version: next.state.version + 1, updatedAt: catalogRecord.updatedAt, updatedBy: this.actor.name };
             }
             if (analytic) {
               next.history.push({ id: crypto.randomUUID(), action: `Carga de imágenes en analítica: ${analytic.title}`, snapshot: copy(next.state.data), created_at: new Date().toISOString(), created_by: this.actor.name });
