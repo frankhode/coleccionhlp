@@ -16,6 +16,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -31,6 +33,36 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+          name: ${{ env.PAGES_ARTIFACT }}
+      - name: Esperar paquete de publicación
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'JS'
+          const name = process.env.PAGES_ARTIFACT;
+          const url = 'https://api.github.com/repos/' + process.env.GITHUB_REPOSITORY
+            + '/actions/runs/' + process.env.GITHUB_RUN_ID + '/artifacts?per_page=100';
+          for (let attempt = 0; attempt < 20; attempt++) {
+            const response = await fetch(url, { headers: {
+              Authorization: 'Bearer ' + process.env.GH_TOKEN,
+              Accept: 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28',
+            } });
+            if (!response.ok) throw new Error('No se pudo comprobar el paquete: HTTP ' + response.status);
+            const result = await response.json();
+            const matches = result.artifacts.filter(artifact => artifact.name === name && !artifact.expired);
+            if (matches.length === 1) {
+              console.log('Paquete listo para publicar: ' + name);
+              process.exit(0);
+            }
+            if (matches.length > 1) throw new Error('Hay más de un paquete para este intento: ' + name);
+            console.log('Esperando disponibilidad del paquete ' + name);
+            await new Promise(resolve => setTimeout(resolve, 3000));
+          }
+          throw new Error('El paquete no apareció en la API de GitHub dentro del plazo.');
+          JS
       - name: Publicar
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
