@@ -126,3 +126,20 @@ test('catalog image upload atomically stores thumbnails and barcode association'
     assert.equal(summarizeBox(workspace.value.state.data.catalogRecords, workspace.value.assets).images, 1);
   } finally { globalThis.createImageBitmap = oldBitmap; globalThis.document = oldDocument; }
 });
+
+test('later scans attach to the barcode analytic without touching other descriptions', async () => {
+  const oldBitmap = globalThis.createImageBitmap, oldDocument = globalThis.document;
+  globalThis.createImageBitmap = async () => ({ width: 120, height: 80, close() {} });
+  globalThis.document = { createElement: () => ({ getContext: () => ({ drawImage() {} }), toBlob(callback) { callback(new Blob(['thumbnail'], { type: 'image/webp' })); } }) };
+  try {
+    const { api, workspace } = setup(), record = workspace.value.state.data.catalogRecords[0];
+    record.alephSys = '001679463';
+    workspace.value.state.data.analyticRecords = [{ id: 'inventory', sourceCatalogRecordId: record.id, parentSys: '001679463', digitalAssetIds: [] }, { id: 'manual', parentSys: '001679463', digitalAssetIds: [] }];
+    const form = new FormData(); form.set('sys', '001679463'); form.set('catalogRecordId', record.id); form.set('face', 'front');
+    form.append('files', new File([new Uint8Array([0xff,0xd8,0xff,0,0,0,0,0,0,0,0,0])], 'FO097405_frente.jpg', { type: 'image/jpeg' }));
+    const response = await api.handle(new URL('https://example.test/api/digitals'), { method: 'POST', body: form });
+    assert.equal(response.status, 201); const asset = (await response.json()).assets[0];
+    assert.deepEqual(workspace.value.state.data.analyticRecords[0].digitalAssetIds, [asset.id]);
+    assert.deepEqual(workspace.value.state.data.analyticRecords[1].digitalAssetIds, []);
+  } finally { globalThis.createImageBitmap = oldBitmap; globalThis.document = oldDocument; }
+});

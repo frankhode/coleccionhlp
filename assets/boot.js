@@ -1,11 +1,11 @@
-import { openBoxCatalog } from './box-catalog.js?v=20261203-boxes';
+import { openBoxCatalog } from './box-catalog.js?v=20261203-inventory';
 import { config } from './config.js';
 import { createGallery } from './gallery.js?v=20261130-viewer-toolbar';
 import { createCatalogControls, installMenuDismissal } from './catalog-controls.js?v=20261130-viewer-toolbar';
 import { openDatabase, WorkspaceStore, Workspace, createWorkspace, exclusive, ConflictError } from './store.js';
 import { GitHub } from './github.js';
 import { LocalImages } from './images.js';
-import { BrowserAPI } from './api.js?v=20261203-boxes';
+import { BrowserAPI } from './api.js?v=20261203-inventory';
 
 const nativeFetch = window.fetch.bind(window);
 const baseURL = new URL('./', location.href);
@@ -57,7 +57,7 @@ function renderToolbar() {
   const folder = button(folderBusy ? 'Conectando carpeta…' : localImages.files.size ? 'Cambiar carpeta de altas' : 'Conectar carpeta de altas', connectFolder);
   folder.disabled = folderBusy; toolbar.append(folder);
   if (workspace) {
-    toolbar.append(button('Catalogador de cajas', () => launchBoxCatalog()));
+    toolbar.append(button('Inventario y álbumes', () => launchBoxCatalog()));
     toolbar.append(button('Borrador y respaldo', draftMenu));
     const publish = button('Publicar cambios', publishChanges, 'hlp-publish');
     publish.disabled = !workspace.value.dirty || workspace.publishing; toolbar.append(publish);

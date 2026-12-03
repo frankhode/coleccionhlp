@@ -6,15 +6,18 @@ Permite explorar la colección y consultar sus registros e imágenes disponibles
 
 [Visitar el sitio](https://frankhode.github.io/coleccionhlp/)
 
-## Catalogador de cajas
+## Inventario y álbumes
 
-En **Administración**, abrir **Catalogador de cajas** o **Trabajar esta caja** en el detalle de una caja. Usa las fichas existentes de `catalogRecords`, con el barcode como identificador de la fotografía. No requiere que ya exista un registro bibliográfico en Aleph.
+En **Administración**, abrir **Inventario y álbumes** o **Trabajar esta caja** en el árbol. Elegir una caja deja la carga preparada en el barcode.
 
-1. Relevar las medidas manualmente en [Fototeca · Medidas](https://fototeca-medidas.frankhode.chatgpt.site/). Exportar **Respaldo completo · JSON** o **Planilla de medidas · CSV**.
-2. Elegir la caja correspondiente en HLP y pulsar **Importar medidas**. Revisar altas y actualizaciones antes de aplicar. Las filas de otras cajas se omiten; los barcodes repetidos o asignados a otra caja impiden la importación. Una nueva importación conserva la descripción y la guarda existentes.
-3. Completar fotógrafo, fecha literal e intervalo normalizado, lugares, personas, textos del frente/reverso, sellos, formato, técnica, conservación y notas. **Guardar y siguiente** recorre la selección filtrada. Las fechas documentadas y estimadas se resumen por separado.
-4. Agregar frente, reverso y detalles desde la ficha. Se guardan miniaturas con asociación explícita a la pieza; las imágenes ya cargadas con nombre `BARCODE_frente` o `BARCODE_reverso` se reconocen por su nombre. La conexión de altas locales sigue disponible desde la barra principal. El conteo de fotografías es independiente del de imágenes.
-5. Consignar grupo, hoja/sobre y posición. Descripción revisada, digitalización revisada y guarda completada son estados independientes.
-6. Abrir **Resumen para Aleph** para ver cantidades, fechas extremas y distribución de fotógrafos, lugares, personas, formatos y dimensiones. Los filtros permiten resumir una parte de la caja. El texto es editable; se puede guardar en la caja o exportar junto con las fichas CSV. Es material de preparación para Aleph, sin envío automático al sistema.
+1. Leer el **barcode** y pulsar **Enter**. Si ya existe en la caja, se abre su ficha; si es nuevo, el foco pasa a las medidas.
+2. Ingresar **alto × ancho en mm**, autor, fecha y transcripción literal. Autor, fecha y texto son opcionales. Se admiten medidas con coma decimal, óvalos, círculos y contornos irregulares medidos manualmente. El soporte rígido se marca para excluirlo de las ranuras.
+3. Pulsar **Ctrl+Enter** o **Guardar y nueva**. Caja y grupo se mantienen; la siguiente foto comienza con el barcode vacío. **Mantener medidas** y **Mantener autor** son opciones explícitas. **Alt+M** repite las medidas anteriores. La fecha y la transcripción siempre empiezan vacías.
+4. Abrir **Preparar hojas A4**. Elegir toda la caja, la selección filtrada, un grupo o las fotos sin hoja asignada. Se reutiliza la distribución de Fototeca · Medidas, con escala real, margen de encuadernación, ranuras, códigos Code 128 y mención de las excluidas por soporte rígido. La distribución se calcula en un worker para mantener libre la interfaz.
+5. **Descargar PDF** permite registrar hoja y posición en las fichas. La guarda física sigue pendiente de confirmar; las ubicaciones existentes se preservan salvo que se habilite actualizarlas. Imprimir al **100%, sin ajustar**.
 
-Los cambios se guardan como borrador en el mismo navegador. **Publicar cambios** conserva fichas, medidas, resúmenes y miniaturas en GitHub mediante el flujo habitual. La transferencia desde Medidas se realiza por archivo; ambas aplicaciones mantienen su almacenamiento actual. La exportación JSON de una caja incluye sus fichas; el respaldo completo del sistema continúa en **Borrador y respaldo**.
+Un registro bibliográfico de Aleph representa la caja; los barcodes corresponden a sus ítems. El relevamiento puede hacerse antes de catalogar en Aleph. Si HLP ya tiene un único SYS asignado a esa caja, autor, fecha y texto se incorporan a sus analíticas individuales, vinculadas por barcode. También se puede vincular el SYS posteriormente desde **Más opciones**. Las actualizaciones mantienen las analíticas creadas manualmente.
+
+**Resumen de caja** calcula cantidades y fechas, distingue las fechas estimadas y permite trabajar con una selección filtrada. **Datos ampliados** conserva el editor detallado y las funciones de imágenes. El JSON/CSV de Medidas puede importarse desde **Más opciones** para aprovechar relevamientos anteriores; la aplicación independiente sigue disponible para trabajos puntuales.
+
+Los cambios se guardan en el borrador habitual del navegador. **Publicar cambios** conserva fichas, medidas, transcripciones, analíticas, ubicaciones y miniaturas en GitHub. No se envían datos automáticamente a Aleph.

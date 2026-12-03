@@ -1,3 +1,6 @@
+import { renderInventoryEditor } from './inventory-editor.js';
+import { saveQuickInventory, barcodeMatch, linkBoxParent, boxParentSys } from './inventory-model.js';
+import { renderAlbumWorkspace } from './album-workspace.js';
 import { barcodeKey, boxNumber, recordBarcode, boxRecords, readMeasurements, planMeasurementImport, applyMeasurementImport, upsertBoxRecord, linkedAssets, summarizeBox, summaryText, recordsCsv, shapeNames } from './box-catalog-model.js';
 
 const el = (tag, content, className) => { const n = document.createElement(tag); if (content != null) n.textContent = content; if (className) n.className = className; return n; };
@@ -12,7 +15,7 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
   const previousFocus = document.activeElement;
   const dialog = el('dialog', null, 'bc-dialog'); dialog.id = 'hlp-box-catalog'; dialog.setAttribute('aria-labelledby', 'bc-title');
   const shell = el('section', null, 'bc-shell'), header = el('header', null, 'bc-header'), heading = el('div');
-  const title = el('h1', 'Catalogador de cajas'); title.id = 'bc-title';
+  const title = el('h1', 'Inventario y álbumes'); title.id = 'bc-title';
   heading.append(el('span', 'COLECCIÓN HLP · MESA DE TRABAJO', 'bc-eyebrow'), title);
   const status = el('p', 'Borrador guardado en este navegador. Usá «Publicar cambios» para llevarlo a GitHub.', 'bc-status'); status.setAttribute('role', 'status');
   header.append(heading, button('Cerrar', () => close(), 'bc-quiet'));
@@ -22,13 +25,28 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
   for (const [id, box] of Object.entries(data().boxes).sort(([a], [b]) => boxNumber(a).localeCompare(boxNumber(b), 'es', { numeric: true }))) boxSelect.append(new Option(`Caja ${boxNumber(id)} · ${box.title || 'Sin título'}`, id));
   let boxId = data().boxes[initialBox] ? initialBox : '';
   boxSelect.value = boxId;
-  const importButton = button('Importar medidas', () => chooseImport(), 'bc-primary');
+  const importButton = button('Importar medidas', () => chooseImport());
   const measuresLink = el('a', 'Abrir Medidas'); measuresLink.href = 'https://fototeca-medidas.frankhode.chatgpt.site/'; measuresLink.target = '_blank'; measuresLink.rel = 'noopener';
-  toolbar.append(boxLabel, boxSelect, importButton, measuresLink);
+  toolbar.append(boxLabel, boxSelect);
   const counts = el('div', null, 'bc-counts'), actions = el('div', null, 'bc-actions');
-  const newButton = button('Agregar por barcode', async () => { if (await flush()) edit(null); });
-  const summaryButton = button('Resumen para Aleph', async () => { if (await flush()) renderSummary(); });
-  actions.append(newButton, summaryButton, button('Exportar fichas CSV', async () => { if (await flush()) download(recordsCsv(filtered()), filename('fichas.csv'), 'text/csv;charset=utf-8'); }), button('Exportar caja JSON', async () => { if (await flush()) download(JSON.stringify({ format: 'hlp-box-catalog', version: 1, exportedAt: new Date().toISOString(), boxId, box: data().boxes[boxId], records: boxRecords(data(), boxId) }, null, 2), filename('caja.json'), 'application/json'); }));
+  const newButton = button('Nueva foto', async () => { if (await flush()) edit(null); }, 'bc-primary');
+  const summaryButton = button('Resumen de caja', async () => { if (await flush()) renderSummary(); });
+  const extra = el('details', null, 'bc-extra'), extraSummary = el('summary', 'Más opciones'), extraControls = el('div', null, 'bc-extra-controls'); extra.append(extraSummary, extraControls);
+  const albumButton = button('Preparar hojas A4', () => showAlbum());
+  actions.append(newButton, albumButton, summaryButton, extra);
+  extraControls.append(importButton, measuresLink, button('Exportar fichas CSV', async () => { if (await flush()) download(recordsCsv(filtered()), filename('fichas.csv'), 'text/csv;charset=utf-8'); }), button('Exportar caja JSON', async () => { if (await flush()) download(JSON.stringify({ format: 'hlp-box-catalog', version: 1, exportedAt: new Date().toISOString(), boxId, box: data().boxes[boxId], records: boxRecords(data(), boxId) }, null, 2), filename('caja.json'), 'application/json'); }));
+  const parentLabel = el('label', 'SYS Aleph de esta caja'), parentInput = el('input'); parentInput.setAttribute('aria-label', 'SYS Aleph de esta caja'); parentInput.placeholder = 'Vincular cuando el registro esté importado en HLP'; parentLabel.append(parentInput);
+  const linkParent = button('Vincular registro de caja y actualizar analíticas', async () => {
+    if (!boxId || !(await flush())) return;
+    setBusy(true);
+    try {
+      const next = linkBoxParent(data(), boxId, parentInput.value, api.value.assets, workspace.actor.name);
+      await persist(next, `Registro de Aleph de Caja ${boxNumber(boxId)}`);
+      say('Registro de caja vinculado. Autor, fecha y texto de cada barcode disponibles como analíticas en HLP.');
+    } catch (error) { say(error.message, true); }
+    finally { setBusy(false); }
+  });
+  extraControls.append(parentLabel, linkParent, el('p', 'Un registro bibliográfico para la caja; los barcodes corresponden a sus ítems. Podés relevar antes de tener el SYS.', 'bc-hint'));
   const body = el('div', null, 'bc-body'), sidebar = el('aside', null, 'bc-sidebar'), filters = el('div', null, 'bc-filters');
   const search = el('input'); search.type = 'search'; search.placeholder = 'Barcode, fotógrafo, persona, texto…'; search.setAttribute('aria-label', 'Buscar en esta caja');
   const groupFilter = el('select'); groupFilter.setAttribute('aria-label', 'Filtrar por grupo');
@@ -39,10 +57,12 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
   sidebar.append(filters, listLabel, list);
   const panel = el('main', null, 'bc-editor'); body.append(sidebar, panel); shell.append(header, status, toolbar, counts, actions, body); dialog.append(shell); document.body.append(dialog);
   let draft = null, dirty = false, busy = false, summaryDirty = false, summaryInput = null, summaryScope = null, currentAsset = 0;
+  let mode = 'none', quick = null, quickExistingId = null, currentGroup = '', lastQuick = null, keepMeasures = false, keepCreator = false, albumCleanup = null;
+  const sessionGroups = new Map();
   const filename = tail => `hlp-caja-${boxNumber(boxId).replace(/[^\w-]/g, '_')}-${tail}`;
   const say = (message, error = false) => { status.textContent = message; status.classList.toggle('bc-error', error); };
   function setBusy(value) { busy = value; shell.classList.toggle('bc-busy', value); shell.setAttribute('aria-busy', String(value)); for (const node of shell.querySelectorAll('button,input,textarea,select')) node.disabled = value; }
-  function changed() { dirty = true; say('Hay cambios en esta ficha. Se guardarán al avanzar o al pulsar «Guardar».'); }
+  function changed() { dirty = true; say('Cambios sin guardar · Ctrl+Enter para guardar y seguir.'); }
   async function persist(next, action) {
     await workspace.saveTree(next, workspace.value.state.version, action);
     window.dispatchEvent(new CustomEvent('hlp:tree-change', { detail: workspace.value.state }));
@@ -53,9 +73,17 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
     setBusy(true);
     try {
       if (dirty && draft) {
-        const next = upsertBoxRecord(data(), draft, workspace.actor.name);
-        await persist(next, `Ficha de caja: ${recordBarcode(draft)}`);
-        draft = structuredClone(next.catalogRecords.find(r => r.id === draft.id)); dirty = false;
+        let next, savedId;
+        if (mode === 'quick') {
+          const result = saveQuickInventory(data(), boxId, quick.values, quickExistingId, workspace.actor.name, api.value.assets);
+          next = result.data; savedId = result.record.id;
+        } else { next = upsertBoxRecord(data(), draft, workspace.actor.name); savedId = draft.id; }
+        await persist(next, `Inventario de caja: ${mode === 'quick' ? quick.values.barcode : recordBarcode(draft)}`);
+        draft = structuredClone(next.catalogRecords.find(r => r.id === savedId)); dirty = false;
+        if (mode === 'quick') {
+          quickExistingId = draft.id; quick.setSaved(); lastQuick = structuredClone(quick.values);
+          currentGroup = quick.values.group; sessionGroups.set(boxId, currentGroup);
+        }
       }
       if (summaryDirty && summaryInput) {
         const next = structuredClone(data());
@@ -63,7 +91,7 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
         else { next.boxes[boxId].catalogSelectionSummaries ||= {}; next.boxes[boxId].catalogSelectionSummaries[summaryScope] = summaryInput.value; }
         await persist(next, `Resumen de Caja ${boxNumber(boxId)}`); summaryDirty = false;
       }
-      say('Guardado en el borrador. Usá «Publicar cambios» al terminar la sesión.');
+      say('Guardado en el borrador · «Publicar cambios» al terminar la sesión.');
       refreshList(); refreshCounts(); return true;
     } catch (error) { say(error.message, true); return false; }
     finally { setBusy(false); }
@@ -71,9 +99,62 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
   async function close() {
     if (busy) return;
     if (!(await flush()) && !window.confirm('La ficha no se pudo guardar. ¿Cerrar y descartar los cambios de esta pantalla?')) return;
-    dialog.close(); dialog.remove(); onClose(); previousFocus?.focus();
+    albumCleanup?.(); dialog.close(); dialog.remove(); onClose(); previousFocus?.focus();
   }
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+  dialog.addEventListener('keydown', event => {
+    if (mode !== 'quick' || event.isComposing) return;
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); saveAndNew(); }
+    if (event.altKey && event.key.toLowerCase() === 'm') { event.preventDefault(); quick?.repeatMeasures(); }
+  });
+  function resetEditor() { albumCleanup?.(); albumCleanup = null; panel.classList.remove('bc-quick-active'); quick = null; mode = 'none'; }
+  async function saveAndNew() {
+    if (busy || !quick) return;
+    if (!quick.values.barcode.trim()) { say('Leé el barcode de la foto.', true); quick.focusCode(); return; }
+    dirty = true;
+    if (await flush()) { refreshGroups(); edit(null); say(`Guardada ${lastQuick.barcode} · lista la siguiente foto.`); }
+  }
+  function edit(record) {
+    resetEditor(); mode = 'quick'; draft = record ? structuredClone(record) : {}; quickExistingId = record?.id || null;
+    summaryInput = null; summaryDirty = false; dirty = false; extra.open = false;
+    quick = renderInventoryEditor({ panel, record, group: currentGroup, last: lastQuick, keepMeasures, keepCreator,
+      setKeepMeasures: value => { keepMeasures = value; }, setKeepCreator: value => { keepCreator = value; },
+      authors: [...new Set([...(data().catalogRecords || []).map(r => r.creator), ...(data().bibliographicItems || []).map(r => r.record?.author)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
+      onChange: changed, onNew: saveAndNew,
+      onSave: async () => {
+        dirty = true;
+        if (await flush()) { refreshGroups(); say(`Guardada ${recordBarcode(draft)}.`); }
+      },
+      onDetails: async () => {
+        if (!quickExistingId && !quick.values.barcode.trim()) { say('Leé primero el barcode para abrir los datos ampliados.', true); quick.focusCode(); return; }
+        if (!quickExistingId) dirty = true;
+        if (await flush()) editDetailed(draft);
+      },
+      onRead: async (barcode, editedData) => {
+        try {
+          const match = barcodeMatch(data(), barcode, boxId);
+          if (!match) return false;
+          if (editedData && !window.confirm('El barcode ya tiene ficha. ¿Abrirla y descartar lo que escribiste en esta nueva carga?')) return true;
+          edit(match); say(`Ficha existente: ${recordBarcode(match)}. Podés completar o corregir los datos.`); return true;
+        } catch (error) { say(error.message, true); return true; }
+      },
+      onDiscard: () => {
+        if (dirty && !window.confirm('¿Descartar los cambios sin guardar de esta foto?')) return;
+        const saved = quickExistingId ? data().catalogRecords.find(r => r.id === quickExistingId) : null; dirty = false; edit(saved);
+      },
+    });
+    refreshList();
+  }
+  async function showAlbum() {
+    if (!boxId || !(await flush())) return;
+    resetEditor(); mode = 'album'; draft = null; summaryInput = null; extra.open = false;
+    albumCleanup = renderAlbumWorkspace({ panel, data: structuredClone(data()), boxId,
+      selectedIds: { all: new Set(boxRecords(data(), boxId).map(r => r.id)), filtered: new Set(filtered().map(r => r.id)) },
+      getVersion: () => workspace.value.state.version, getData: data,
+      persist: async (next, action) => { await persist(next, action); refreshCounts(); refreshList(); },
+      onBack: () => edit(null), onStatus: say });
+  }
+
   function filtered() {
     const query = search.value.trim().toLocaleLowerCase('es'), group = groupFilter.value, pending = pendingFilter.value;
     return boxRecords(data(), boxId).filter(r => {
@@ -88,7 +169,7 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
   }
   function refreshCounts() {
     const records = boxRecords(data(), boxId), s = summarizeBox(records, api.value.assets); counts.replaceChildren();
-    for (const [value, label] of [[s.total, 'fotografías'], [s.measured, 'medidas'], [s.described, 'descripciones revisadas'], [s.images, 'imágenes'], [s.housed, 'guardadas']]) {
+    for (const [value, label] of [[s.total, s.total === 1 ? 'fotografía' : 'fotografías'], [s.measured, 'con medidas'], [records.filter(r => r.creator).length, 'con autor'], [records.filter(r => r.boxWork?.transcription || r.frontText || r.backText).length, 'con texto']]) {
       const item = el('div'); item.append(el('strong', String(value)), el('span', label)); counts.append(item);
     }
   }
@@ -108,17 +189,19 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
     if (!records.length) list.append(el('p', boxId ? 'Importá las medidas o agregá una fotografía por su barcode.' : 'Elegí una caja para comenzar.', 'bc-empty'));
   }
   function refreshBox() {
+    resetEditor(); parentInput.value = boxId ? boxParentSys(data(), boxId) : '';
     refreshGroups(); refreshCounts(); refreshList();
     for (const node of [importButton, newButton, summaryButton, ...actions.querySelectorAll('button')]) node.disabled = !boxId;
-    panel.replaceChildren(el('div', boxId ? 'Elegí una fotografía o importá el archivo de Medidas para empezar a describir esta caja.' : 'Una ficha acompaña a cada fotografía desde el relevamiento hasta la guarda.', 'bc-welcome'));
+    panel.replaceChildren(el('div', 'Elegí una caja para comenzar el inventario y preparar las hojas de álbum.', 'bc-welcome'));
+    if (boxId) edit(null);
   }
   boxSelect.onchange = async () => {
     const next = boxSelect.value; boxSelect.value = boxId;
     if (!(await flush())) return;
-    boxId = next; boxSelect.value = next; draft = null; summaryInput = null; search.value = ''; pendingFilter.value = 'all'; refreshBox();
+    boxId = next; boxSelect.value = next; currentGroup = sessionGroups.get(boxId) || ''; lastQuick = null; draft = null; summaryInput = null; search.value = ''; pendingFilter.value = 'all'; refreshBox();
   };
   for (const input of [search, groupFilter, pendingFilter]) input.addEventListener(input === search ? 'input' : 'change', async () => {
-    if (await flush()) { refreshList(); if (summaryInput) renderSummary(); }
+    if (await flush()) { if (groupFilter.value !== '*') currentGroup = groupFilter.value; refreshList(); if (summaryInput) renderSummary(); else if (mode === 'album') showAlbum(); }
   });
   function field(parent, label, value, setter, options = {}) {
     const wrap = el('label', null, options.wide ? 'bc-field bc-wide' : 'bc-field'); wrap.append(el('span', label));
@@ -133,13 +216,14 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
   }
   function section(parent, title) { const group = el('fieldset', null, 'bc-section'); group.append(el('legend', title)); const grid = el('div', null, 'bc-form-grid'); group.append(grid); parent.append(group); return grid; }
   function check(parent, label, checked, setter) { const wrap = el('label', null, 'bc-check'), input = el('input'); input.type = 'checkbox'; input.checked = !!checked; input.onchange = () => { setter(input.checked); changed(); }; wrap.append(input, el('span', label)); parent.append(wrap); }
-  function edit(record) {
+  function editDetailed(record) {
+    resetEditor(); mode = 'detail';
     summaryInput = null; summaryDirty = false; currentAsset = 0;
     draft = record ? structuredClone(record) : { id: `catalog-${crypto.randomUUID()}`, barcode: '', identifier: '', targetId: boxId, profile: 'other', status: 'draft', title: '', titleManual: true, materialType: 'Fotografía', identifiedPeople: [], subjects: [], genres: [], boxWork: { boxId, dateKind: 'documented' } };
     draft.boxWork = { ...draft.boxWork, boxId, group: draft.boxWork?.group ?? draft.boxWork?.measurement?.group ?? '' };
     dirty = !record;
     panel.replaceChildren();
-    const editorHead = el('div', null, 'bc-editor-head'); editorHead.append(el('h2', recordBarcode(draft) || 'Nueva fotografía'));
+    const editorHead = el('div', null, 'bc-editor-head'); editorHead.append(el('h2', recordBarcode(draft) || 'Nueva fotografía'), button('Volver a carga rápida', async () => { if (await flush()) edit(draft); }));
     const save = button('Guardar', async () => { if (await flush()) refreshGroups(); }, 'bc-primary');
     editorHead.append(button('Descartar cambios', () => {
       if (dirty && !window.confirm('¿Descartar los cambios de esta ficha que todavía no guardaste?')) return;
@@ -186,7 +270,7 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
     const measurement = draft.boxWork.measurement;
     if (measurement) {
       const card = el('div', null, 'bc-measurement');
-      card.append(el('strong', `${measurement.height} × ${measurement.width} mm · ${shapeNames[measurement.shape.kind]}`), el('p', `${measurement.rigid == null ? 'Soporte sin consignar' : measurement.rigid ? 'Soporte rígido' : 'Apta para hojas'} · Medidas manuales importadas de Fototeca · Medidas`));
+      card.append(el('strong', `${measurement.height} × ${measurement.width} mm · ${shapeNames[measurement.shape.kind]}`), el('p', `${measurement.rigid == null ? 'Soporte sin consignar' : measurement.rigid ? 'Soporte rígido' : 'Apta para hojas'} · Medidas manuales`));
       if (measurement.shape.kind === 'quadrilateral') card.append(el('p', `Anchos: ${measurement.shape.top} / ${measurement.shape.bottom} mm; altos: ${measurement.shape.left} / ${measurement.shape.right} mm; diagonal: ${measurement.shape.diagonal} mm.`));
       form.append(card);
     }
@@ -258,7 +342,7 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
     }; input.click();
   }
   function renderImport(rows) {
-    draft = null; dirty = false; summaryInput = null;
+    resetEditor(); draft = null; dirty = false; summaryInput = null;
     const plan = planMeasurementImport(data(), boxId, rows); panel.replaceChildren(el('h2', 'Revisar importación de medidas'));
     panel.append(el('p', `${plan.added} fichas nuevas · ${plan.updated} actualizaciones · ${plan.unchanged} sin cambios · ${plan.skipped} de otras cajas (se omiten).`));
     panel.append(el('p', 'Se incorporan las medidas y el grupo de origen. Las descripciones, imágenes y ubicaciones de guarda ya cargadas se conservan.'));
@@ -279,7 +363,7 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
     panel.append(apply, button('Volver a las fichas', () => refreshBox()));
   }
   function renderSummary() {
-    draft = null; dirty = false; refreshList(); const records = filtered(), s = summarizeBox(records, api.value.assets), all = boxRecords(data(), boxId).length;
+    resetEditor(); mode = 'summary'; draft = null; dirty = false; refreshList(); const records = filtered(), s = summarizeBox(records, api.value.assets), all = boxRecords(data(), boxId).length;
     panel.replaceChildren(el('h2', 'Resumen para preparar Aleph'));
     const label = `Caja ${boxNumber(boxId)} · ${data().boxes[boxId].title || ''}`;
     const scope = el('p', `Selección actual: ${records.length} de ${all} fotografías. Los filtros de la izquierda determinan el conjunto resumido.`, 'bc-hint'); panel.append(scope);
@@ -303,5 +387,5 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
       button('Actualizar resumen con los datos', () => { if (!window.confirm('¿Reemplazar el texto por un resumen actualizado de las fichas?')) return; summaryInput.value = generated; summaryDirty = true; }));
     panel.append(summaryActions, el('p', 'El resumen es un borrador de trabajo. La definición de registros, puntos de acceso e ítems se revisa antes de cargar en Aleph.', 'bc-hint'));
   }
-  refreshBox(); dialog.showModal(); boxSelect.focus();
+  refreshBox(); dialog.showModal(); if (boxId) quick?.focusCode(); else boxSelect.focus();
 }

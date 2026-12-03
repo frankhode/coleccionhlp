@@ -2,3 +2,8 @@ UTIF.js — Photopea — MIT License (see UTIF.LICENSE.txt).
 Source: https://github.com/photopea/UTIF.js
 Upstream commit: d5f4afefa9bde9f5ac1ee9782983088f6ffbf5e9
 UTIF.js is included unchanged. It includes its TIFF decompression and JPEG decoder.
+
+Album output reuses the layout and manual-shape logic of Fototeca · Medidas.
+JsBarcode 3.12.3: https://www.npmjs.com/package/jsbarcode (MIT; JsBarcode.LICENSE.txt).
+jsPDF 4.2.1: https://www.npmjs.com/package/jspdf (MIT; jspdf.LICENSE.txt).
+The pinned browser distributions are loaded locally from this repository.

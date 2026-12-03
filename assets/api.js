@@ -192,6 +192,12 @@ export class BrowserAPI {
             if (catalogRecord) {
               next.history.push({ id: crypto.randomUUID(), action: `Imágenes de la fotografía ${catalogRecord.barcode || catalogRecord.identifier}`, snapshot: copy(next.state.data), created_at: new Date().toISOString(), created_by: this.actor.name });
               next.history = next.history.slice(-12);
+              for (const analytic of next.state.data.analyticRecords || []) {
+                if (analytic.sourceCatalogRecordId === catalogRecordId && analytic.parentSys === sys) {
+                  analytic.digitalAssetIds = [...new Set([...(analytic.digitalAssetIds || []), ...createdIds])];
+                  analytic.updatedAt = new Date().toISOString();
+                }
+              }
               catalogRecord.updatedAt = new Date().toISOString();
               next.state = { ...next.state, version: next.state.version + 1, updatedAt: catalogRecord.updatedAt, updatedBy: this.actor.name };
             }
