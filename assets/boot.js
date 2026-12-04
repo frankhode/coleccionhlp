@@ -1,4 +1,5 @@
 import { openBoxCatalog } from './box-catalog.js?v=20261203-inventory';
+import { openFieldEntry } from './field-entry.js?v=20261204-fields';
 import { config } from './config.js';
 import { createGallery } from './gallery.js?v=20261130-viewer-toolbar';
 import { createCatalogControls, installMenuDismissal } from './catalog-controls.js?v=20261130-viewer-toolbar';
@@ -58,6 +59,7 @@ function renderToolbar() {
   folder.disabled = folderBusy; toolbar.append(folder);
   if (workspace) {
     toolbar.append(button('Inventario y álbumes', () => launchBoxCatalog()));
+    toolbar.append(button('Carga por campo', () => openFieldEntry({ workspace, onClose: renderToolbar })));
     toolbar.append(button('Borrador y respaldo', draftMenu));
     const publish = button('Publicar cambios', publishChanges, 'hlp-publish');
     publish.disabled = !workspace.value.dirty || workspace.publishing; toolbar.append(publish);

@@ -6,6 +6,16 @@ Permite explorar la colección y consultar sus registros e imágenes disponibles
 
 [Visitar el sitio](https://frankhode.github.io/coleccionhlp/)
 
+## Carga por campo
+
+En **Administración → Carga por campo**, elegir entre los campos de descripción de todos los perfiles, inventario y guarda. El buscador permite localizar, por ejemplo, autor, fecha o formato. Leer o escribir un **barcode** y pulsar **Enter** (también admite lectores terminados en Tab). Se muestra la identificación del ítem y el valor actual del campo.
+
+Editar el valor y pulsar **Guardar y siguiente** o **Enter**. En textos de varias líneas, usar **Ctrl+Enter**. El foco vuelve al barcode y se mantiene el campo elegido. **Repetir el último valor** es opcional y empieza desactivado. Las listas se ingresan con un término por línea y reemplazan solamente la lista de ese ítem.
+
+Cada guardado modifica ese campo de la ficha individual. Los valores derivados se mantienen coherentes: una fecha actualiza sus años normalizados, y las analíticas de inventario vinculadas a esa misma ficha reciben el dato correspondiente. Las analíticas manuales y la descripción bibliográfica compartida de Aleph se conservan. Si el barcode solo existe como ítem de Aleph, se crea su ficha individual de HLP al guardar. Un código desconocido o duplicado se informa sin modificar datos.
+
+Los cambios quedan en el borrador habitual. Usar **Publicar cambios** al terminar.
+
 ## Inventario y álbumes
 
 En **Administración**, abrir **Inventario y álbumes** o **Trabajar esta caja** en el árbol. Elegir una caja deja la carga preparada en el barcode.
