@@ -20,11 +20,26 @@ export function renderAlbumWorkspace({ panel, data, boxId, selectedIds, getVersi
   const options = el('div', null, 'bc-album-options');
   function check(label, checked) { const wrap = el('label', null, 'bc-check'), input = el('input'); input.type = 'checkbox'; input.checked = checked; wrap.append(input, el('span', label)); options.append(wrap); return input; }
   const rotate = check('Permitir giros de 90°', true), assign = check('Registrar hoja y posición en las fichas', true), overwrite = check('Actualizar ubicaciones existentes', false);
-  const firstLabel = el('label', 'Primera hoja'), first = el('input'); first.type = 'number'; first.min = '1'; first.max = '99999'; first.value = '1'; first.setAttribute('aria-label', 'Primera hoja'); firstLabel.append(first); options.append(firstLabel);
-  settings.append(options, el('p', 'A4 vertical · Margen de encuadernación: 25 mm · Separación: 3 mm · Imprimir al 100%, sin ajustar.', 'bc-hint')); panel.append(settings);
+  const firstLabel = el('label', 'Número que se imprimirá en la primera hoja'), first = el('input'); first.type = 'number'; first.min = '1'; first.max = '99999'; first.value = '1'; first.setAttribute('aria-label', 'Primera hoja'); firstLabel.append(first); options.append(firstLabel);
+  const numbering = el('p', '', 'bc-album-summary'); numbering.setAttribute('role', 'status');
+  settings.append(options, numbering, el('p', 'La numeración empieza en 1. Solo cambia si editás «Primera hoja»; las ubicaciones guardadas no la adelantan.', 'bc-hint'), el('p', 'A4 vertical · Margen de encuadernación: 25 mm · Separación: 3 mm · Imprimir al 100%, sin ajustar.', 'bc-hint')); panel.append(settings);
   const summary = el('p', 'Distribuyendo las fotos…', 'bc-album-summary'), errors = el('p', '', 'bc-error'), preview = el('div', null, 'bc-album-preview'), omitted = el('details', null, 'bc-album-omitted'); errors.setAttribute('role', 'alert');
   const save = button('Descargar PDF', () => savePdf(), 'bc-primary'); save.disabled = true;
   panel.append(summary, errors, save, preview, omitted);
+  function updateNumbering() {
+    const start = Number(first.value), valid = Number.isInteger(start) && start >= 1 && start <= 99999;
+    if (!valid) numbering.textContent = 'Ingresá un número inicial entero entre 1 y 99999.';
+    else if (!plan?.sheets.length) numbering.textContent = `La primera hoja del PDF llevará el número ${start}.`;
+    else {
+      const last = Math.max(...plan.sheets.map(sheet => sheet.number)) + start - 1;
+      const groups = new Set(plan.sheets.map(sheet => JSON.stringify([sheet.boxNumber, sheet.group])));
+      numbering.textContent = `Numeración impresa: ${start} a ${last}.${groups.size > 1 ? ' La secuencia se reinicia en cada grupo.' : ''}`;
+    }
+    save.disabled = !valid || !plan?.sheets.length;
+    first.setAttribute('aria-invalid', String(!valid));
+    numbering.classList.toggle('bc-error', !valid);
+    return valid;
+  }
   function chosenPhotos() {
     if (scope.value === 'filtered') return photos.filter(p => selectedIds.filtered.has(p.id));
     if (scope.value === 'unassigned') return photos.filter(p => !data.catalogRecords.find(r => r.id === p.id)?.boxWork?.sheet);
@@ -32,7 +47,7 @@ export function renderAlbumWorkspace({ panel, data, boxId, selectedIds, getVersi
     return photos;
   }
   function paintPreview(limit = 12) {
-    preview.replaceChildren(); if (!plan) return;
+    preview.replaceChildren(); if (!plan || !updateNumbering()) return;
     for (const sheet of plan.sheets.slice(0, limit)) {
       const figure = el('figure'), svg = svgNode('svg', { viewBox: '0 0 210 297', role: 'img', 'aria-label': `Hoja ${sheet.number + Number(first.value || 1) - 1}` });
       svg.append(svgNode('rect', { x: 0, y: 0, width: 210, height: 297, fill: 'white' }));
@@ -53,17 +68,12 @@ export function renderAlbumWorkspace({ panel, data, boxId, selectedIds, getVersi
   function generate() {
     worker?.terminate(); plan = null; save.disabled = true; errors.textContent = ''; preview.replaceChildren(); omitted.replaceChildren(); summary.textContent = 'Distribuyendo las fotos…';
     const selected = chosenPhotos();
-    if (scope.value === 'unassigned') {
-      const groups = new Set(selected.map(p => p.group));
-      const assigned = data.catalogRecords.filter(r => selectedIds.all.has(r.id) && groups.has(r.boxWork?.group ?? r.boxWork?.measurement?.group ?? '')).map(r => Number(r.boxWork?.sheet)).filter(Number.isFinite);
-      first.value = String(Math.max(0, ...assigned) + 1);
-    }
     worker = new Worker(new URL('./album-worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data: result }) => {
       if (disposed) return;
       if (result.error) { errors.textContent = result.error; summary.textContent = 'No se pudieron preparar las hojas.'; return; }
       plan = result.plan; summary.textContent = `${plan.sheets.length} ${plan.sheets.length === 1 ? 'hoja' : 'hojas'} · ${plan.count} ${plan.count === 1 ? 'foto incluida' : 'fotos incluidas'} · ${plan.omitted.length} excluidas`;
-      save.disabled = !plan.sheets.length;
+      updateNumbering();
       omitted.append(el('summary', `Revisar excluidas (${plan.omitted.length})`));
       const list = el('ul'); for (const { photo, reason } of plan.omitted) list.append(el('li', `${photo.barcode}: ${reason}`)); omitted.append(list);
       if (plan.omitted.some(o => o.photo.rigid)) omitted.append(el('p', 'Las excluidas por soporte rígido también figuran con sus códigos en el PDF.'));
@@ -83,14 +93,14 @@ export function renderAlbumWorkspace({ panel, data, boxId, selectedIds, getVersi
         if (getVersion() !== version) throw new Error('El inventario cambió. Volvé a preparar las hojas antes de asignar ubicaciones.');
         next = assignAlbumLocations(getData(), plan, start, overwrite.checked);
       }
-      const { renderAlbumPdf, albumFilename } = await import('./album-pdf.js');
+      const { renderAlbumPdf, albumFilename } = await import('./album-pdf.js?v=20261204-numbering');
       const doc = renderAlbumPdf(plan, { startSheet: start }), blob = doc.output('blob');
       if (next) { await persist(next, `Hojas de álbum · Caja ${boxNumber(boxId)}`); version = getVersion(); }
-      const url = URL.createObjectURL(blob), a = el('a'); a.href = url; a.download = albumFilename(plan); a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
-      onStatus(next ? 'PDF descargado. Hoja y posición registradas; la guarda física sigue pendiente de confirmar.' : 'PDF descargado.');
+      const url = URL.createObjectURL(blob), a = el('a'); a.href = url; a.download = albumFilename(plan, start); a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+      onStatus(next ? `PDF descargado desde la hoja ${start}. Hoja y posición registradas; la guarda física sigue pendiente de confirmar.` : `PDF descargado desde la hoja ${start}.`);
     } catch (error) { errors.textContent = error.message; }
-    finally { save.disabled = !plan?.sheets.length; }
+    finally { updateNumbering(); }
   }
-  scope.onchange = generate; rotate.onchange = generate; first.oninput = () => paintPreview(); generate();
+  scope.onchange = generate; rotate.onchange = generate; first.oninput = () => { updateNumbering(); paintPreview(); }; updateNumbering(); generate();
   return () => { disposed = true; worker?.terminate(); };
 }

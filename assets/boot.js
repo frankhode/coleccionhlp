@@ -1,4 +1,4 @@
-import { openBoxCatalog } from './box-catalog.js?v=20261203-inventory';
+import { openBoxCatalog } from './box-catalog.js?v=20261204-album-numbering';
 import { openFieldEntry } from './field-entry.js?v=20261204-fields';
 import { config } from './config.js';
 import { createGallery } from './gallery.js?v=20261130-viewer-toolbar';

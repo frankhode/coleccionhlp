@@ -131,8 +131,9 @@ export function renderAlbumPdf(plan, { startSheet = 1 } = {}) {
     }
     return doc;
 }
-export function albumFilename(plan) {
+export function albumFilename(plan, startSheet = 1) {
     const sheet = plan.sheets[0];
     const name = plan.sheets.every((p)=>p.boxNumber === sheet.boxNumber && p.group === sheet.group) ? `Caja_${sheet.boxNumber}_${sheet.group || 'Sin_grupo'}_A4` : 'Fototeca_hojas_A4';
-    return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 150) + '.pdf';
+    const last = Math.max(...plan.sheets.map(p => p.number)) + startSheet - 1;
+    return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 150) + `_hojas_${startSheet}-${last}.pdf`;
 }

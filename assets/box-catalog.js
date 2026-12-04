@@ -1,6 +1,6 @@
 import { renderInventoryEditor } from './inventory-editor.js';
 import { saveQuickInventory, barcodeMatch, linkBoxParent, boxParentSys } from './inventory-model.js';
-import { renderAlbumWorkspace } from './album-workspace.js';
+import { renderAlbumWorkspace } from './album-workspace.js?v=20261204-numbering';
 import { barcodeKey, boxNumber, recordBarcode, boxRecords, readMeasurements, planMeasurementImport, applyMeasurementImport, upsertBoxRecord, linkedAssets, summarizeBox, summaryText, recordsCsv, shapeNames } from './box-catalog-model.js';
 
 const el = (tag, content, className) => { const n = document.createElement(tag); if (content != null) n.textContent = content; if (className) n.className = className; return n; };
