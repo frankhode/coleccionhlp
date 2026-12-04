@@ -4,6 +4,7 @@ import './vendor/jspdf.umd.min.js';
 const {jsPDF}=globalThis.jspdf;
 import { PAGE, planAlbum, cutSegments, guidePoints } from './album-layout.js';
 import { shapeLabel } from './album-shape.js';
+import { appendAlbumIndex } from './album-index.js';
 function barcode(doc, code, x, y, photoWidth) {
     const pattern = barcodePattern(code), bw = pattern.length * PAGE.barcodeModule;
     const start = x + (photoWidth - bw) / 2;
@@ -78,7 +79,7 @@ function photoGuide(doc, p) {
         labelX += widths[i] + itemGap;
     });
 }
-export function renderAlbumPdf(plan, { startSheet = 1 } = {}) {
+export function renderAlbumPdf(plan, { startSheet = 1, includeIndex = false } = {}) {
     if (!plan.sheets.length) throw new Error('No hay fotos aptas que entren en las hojas A4.');
     if (!Number.isInteger(startSheet) || startSheet < 1 || startSheet > 99999) throw new Error('El número inicial de hoja debe ser un entero entre 1 y 99999.');
     const doc = new jsPDF({
@@ -129,11 +130,12 @@ export function renderAlbumPdf(plan, { startSheet = 1 } = {}) {
             sheet.rigidNote.lines.forEach((line, i)=>doc.text(line, PAGE.left, noteY + 4 + i * 4));
         }
     }
+    if (includeIndex) appendAlbumIndex(doc, plan, { startSheet });
     return doc;
 }
-export function albumFilename(plan, startSheet = 1) {
+export function albumFilename(plan, startSheet = 1, includeIndex = false) {
     const sheet = plan.sheets[0];
     const name = plan.sheets.every((p)=>p.boxNumber === sheet.boxNumber && p.group === sheet.group) ? `Caja_${sheet.boxNumber}_${sheet.group || 'Sin_grupo'}_A4` : 'Fototeca_hojas_A4';
     const last = Math.max(...plan.sheets.map(p => p.number)) + startSheet - 1;
-    return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 150) + `_hojas_${startSheet}-${last}.pdf`;
+    return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 150) + `_hojas_${startSheet}-${last}${includeIndex ? '_con_indice' : ''}.pdf`;
 }

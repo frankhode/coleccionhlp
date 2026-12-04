@@ -20,6 +20,9 @@ export function renderAlbumWorkspace({ panel, data, boxId, selectedIds, getVersi
   const options = el('div', null, 'bc-album-options');
   function check(label, checked) { const wrap = el('label', null, 'bc-check'), input = el('input'); input.type = 'checkbox'; input.checked = checked; wrap.append(input, el('span', label)); options.append(wrap); return input; }
   const rotate = check('Permitir giros de 90°', true), assign = check('Registrar hoja y posición en las fichas', true), overwrite = check('Actualizar ubicaciones existentes', false);
+  const printIndex = check('Imprimir índice', false);
+  printIndex.setAttribute('aria-label', 'Imprimir índice');
+  settings.append(el('p', 'Si activás «Imprimir índice», se agrega al final del PDF, ordenado por barcode y con el número de hoja correspondiente.', 'bc-hint'));
   const firstLabel = el('label', 'Número que se imprimirá en la primera hoja'), first = el('input'); first.type = 'number'; first.min = '1'; first.max = '99999'; first.value = '1'; first.setAttribute('aria-label', 'Primera hoja'); firstLabel.append(first); options.append(firstLabel);
   const numbering = el('p', '', 'bc-album-summary'); numbering.setAttribute('role', 'status');
   settings.append(options, numbering, el('p', 'La numeración empieza en 1. Solo cambia si editás «Primera hoja»; las ubicaciones guardadas no la adelantan.', 'bc-hint'), el('p', 'A4 vertical · Margen de encuadernación: 25 mm · Separación: 3 mm · Imprimir al 100%, sin ajustar.', 'bc-hint')); panel.append(settings);
@@ -93,10 +96,11 @@ export function renderAlbumWorkspace({ panel, data, boxId, selectedIds, getVersi
         if (getVersion() !== version) throw new Error('El inventario cambió. Volvé a preparar las hojas antes de asignar ubicaciones.');
         next = assignAlbumLocations(getData(), plan, start, overwrite.checked);
       }
-      const { renderAlbumPdf, albumFilename } = await import('./album-pdf.js?v=20261204-numbering');
-      const doc = renderAlbumPdf(plan, { startSheet: start }), blob = doc.output('blob');
+      const includeIndex = printIndex.checked;
+      const { renderAlbumPdf, albumFilename } = await import('./album-pdf.js?v=20261204-index');
+      const doc = renderAlbumPdf(plan, { startSheet: start, includeIndex }), blob = doc.output('blob');
       if (next) { await persist(next, `Hojas de álbum · Caja ${boxNumber(boxId)}`); version = getVersion(); }
-      const url = URL.createObjectURL(blob), a = el('a'); a.href = url; a.download = albumFilename(plan, start); a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+      const url = URL.createObjectURL(blob), a = el('a'); a.href = url; a.download = albumFilename(plan, start, includeIndex); a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
       onStatus(next ? `PDF descargado desde la hoja ${start}. Hoja y posición registradas; la guarda física sigue pendiente de confirmar.` : `PDF descargado desde la hoja ${start}.`);
     } catch (error) { errors.textContent = error.message; }
     finally { updateNumbering(); }

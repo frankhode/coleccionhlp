@@ -33,6 +33,8 @@ test('saved sheet 224 never advances a new PDF to 225; scope and rotation preser
     const first = all(panel).find(n => n.attributes['aria-label'] === 'Primera hoja');
     const scope = all(panel).find(n => n.attributes['aria-label'] === 'Fotos que se van a distribuir');
     const rotate = all(panel).find(n => n.type === 'checkbox');
+    const printIndex = all(panel).find(n => n.attributes['aria-label'] === 'Imprimir índice');
+    assert.equal(printIndex.checked, false);
     assert.equal(scope.value, 'unassigned');
     assert.equal(first.value, '1');
     assert.deepEqual(workers[0].message.photos.map(p => p.id), ['B']);
