@@ -77,7 +77,7 @@ export function imageBibliography(entry) {
   };
 }
 
-export function createGallery(React, ReactDOM) {
+export function createImageComponents(React, ReactDOM) {
   const h = React.createElement;
   const { useState, useEffect, useMemo, useRef } = React;
 
@@ -103,7 +103,7 @@ export function createGallery(React, ReactDOM) {
       } });
   }
 
-  function ImageCard({ entry, index, total, onClose, onNavigate, onRelated, onRecord }) {
+  function ImageCard({ entry, index, total, onClose, onNavigate, onRelated, onRecord, onEdit }) {
     const dialog = useRef(null), menuButton = useRef(null), swipe = useRef(null), stage = useRef(null);
     const [face, setFace] = useState(entry.asset.id), [zoomed, setZoomed] = useState(false);
     const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 760px)').matches);
@@ -185,6 +185,8 @@ export function createGallery(React, ReactDOM) {
             onClick: () => related('subject', term) }, term)),
           terms.genres.map(term => h('button', { key: `genre:${term}`, type: 'button',
             className: 'genre', onClick: () => related('genre', term) }, term)))),
+      onEdit && analytic && h('button', { type: 'button', className: 'hlp-image-bibliography',
+        onClick: () => onEdit(analytic) }, 'Editar analítica'),
       analytic && h('p', { className: 'hlp-image-parent' }, 'En: ',
         h('button', { type: 'button', onClick: () => onRecord(record.sys) }, record.title)),
       !analytic && h('button', { type: 'button', className: 'hlp-image-bibliography', onClick: () => onRecord(record.sys) },
@@ -227,6 +229,13 @@ export function createGallery(React, ReactDOM) {
         h('div', { className: 'hlp-mobile-menu-content' }, information))))), document.body);
   }
 
+  return { Photograph, ImageCard };
+}
+
+export function createGallery(React, ReactDOM) {
+  const h = React.createElement;
+  const { useState, useEffect, useMemo } = React;
+  const { Photograph, ImageCard } = createImageComponents(React, ReactDOM);
   return function Gallery({ records, analytics, filters, version, onRelated, onRecord, onClear, gallerySize = 'medium' }) {
     const [assets, setAssets] = useState(null), [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0), [selected, setSelected] = useState(null);
