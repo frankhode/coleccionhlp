@@ -1,8 +1,8 @@
 import { openBoxCatalog } from './box-catalog.js?v=20261217-caja82';
 import { openFieldEntry } from './field-entry.js?v=20261217-caja82';
 import { config } from './config.js';
-import { createGallery } from './gallery.js?v=20261217-caja82';
-import { createRecordView } from './record-view.js?v=20261217-caja82';
+import { createGallery } from './gallery.js?v=20261217-proportions';
+import { createRecordView } from './record-view.js?v=20261217-proportions';
 import { createCatalogControls, installMenuDismissal } from './catalog-controls.js?v=20261130-viewer-toolbar';
 import { openDatabase, WorkspaceStore, Workspace, createWorkspace, exclusive, ConflictError } from './store.js';
 import { GitHub } from './github.js?v=20261217-draft-recovery';

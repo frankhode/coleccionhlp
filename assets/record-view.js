@@ -1,4 +1,4 @@
-import { galleryEntries, createImageComponents, imageBibliography, relatedTerms, imageDocumentation, imageYearRange } from './gallery.js?v=20261217-caja82';
+import { galleryEntries, createImageComponents, imageBibliography, relatedTerms, imageDocumentation, imageYearRange } from './gallery.js?v=20261217-proportions';
 
 export const recordViewOptions = [
   ['standard', 'Habitual · ficha desplegable'],
@@ -193,6 +193,7 @@ export function createRecordView(React, ReactDOM) {
             entries.length > 0 && h('button', { type: 'button', onClick: clear }, 'Limpiar filtros'))
           : h('div', { className: 'hlp-gallery-grid', 'data-size': size }, pagination.entries.map(item => h('button', {
             key: item.asset.id, type: 'button', className: 'hlp-gallery-tile', 'aria-label': item.title,
+            style: item.asset.width > 0 && item.asset.height > 0 ? { aspectRatio: `${item.asset.width} / ${item.asset.height}` } : undefined,
             onClick: () => setSelected(item.asset.id) }, h(Photograph, { image: item.asset, title: '' }),
           h('span', { className: 'hlp-gallery-title' }, item.title))))),
       pager);
