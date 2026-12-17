@@ -7,3 +7,6 @@
 @media(min-width:1200px){.bc-quick-active{padding-top:18px}.bc-q-description textarea{min-height:170px}.bc-quick-form>.bc-hint{max-width:850px}}
 @media(max-width:900px){.bc-q-columns{grid-template-columns:1fr;gap:10px}.bc-q-dimensions input{font-size:29px}.bc-q-prefs{display:grid}.bc-extra-controls{right:-10px}.bc-album-options{flex-direction:column;gap:12px}}
 @media(max-width:650px){.bc-q-identity{grid-template-columns:1fr;gap:0}.bc-q-barcode input{font-size:23px}.bc-quick-head h2{font-size:20px}.bc-q-columns{gap:4px}.bc-q-prefs{gap:12px}.bc-q-controls>.bc-primary{flex:1}.bc-album-preview{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.bc-extra-controls{right:0;width:300px}.bc-shell>.bc-actions{align-items:center}.bc-extra>summary{padding:8px 10px;font-size:13px}}
+
+
+.bc-counts .bc-measure-sync{border:1px solid #b78828;background:#fff8e8;color:#604712;border-radius:8px;padding:8px 12px}.bc-counts .bc-measure-sync span{font-size:13px}

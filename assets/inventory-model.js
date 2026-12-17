@@ -1,3 +1,4 @@
+import {measurementSignature} from './measurement-sync.js?v=20261217-unify';
 import { barcodeKey, boxNumber, recordBarcode, boxRecords, belongsToBox, upsertBoxRecord, dateInterval, linkedAssets } from './box-catalog-model.js';
 import { quadGeometry, validateShape } from './album-shape.js';
 
@@ -69,6 +70,7 @@ export function saveQuickInventory(data, boxId, values, currentId = null, actor 
   if (measure) record.boxWork.measurement = { ...measure, barcode, group, boxNumber: boxNumber(boxId), boxTheme: data.boxes[boxId].title || 'Sin tema', hasGroups: !!group };
   else delete record.boxWork.measurement;
   record.boxWork.measurementSource = 'manual';
+  if(measurementSignature(existing?.boxWork?.measurement)!==measurementSignature(record.boxWork.measurement))record.boxWork.measurementSyncState='pending';
   const next = upsertBoxRecord(data, record, actor);
   syncInventoryAnalytic(next, next.catalogRecords.find(r => r.id === record.id), assets, actor);
   return { data: next, record: next.catalogRecords.find(r => r.id === record.id) };
@@ -119,3 +121,4 @@ export function assignAlbumLocations(data, plan, startSheet = 1, allowOverwrite 
   }
   return next;
 }
+

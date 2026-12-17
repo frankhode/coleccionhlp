@@ -1,4 +1,4 @@
-import { openBoxCatalog } from './box-catalog.js?v=20261204-album-index';
+import { openBoxCatalog } from './box-catalog.js?v=20261217-unify';
 import { openFieldEntry } from './field-entry.js?v=20261204-fields';
 import { config } from './config.js';
 import { createGallery } from './gallery.js?v=20261130-viewer-toolbar';
@@ -341,4 +341,5 @@ window.addEventListener('beforeunload', event => {
 renderToolbar();
 if (admin) login();
 else loadPublic().catch(error => { root.replaceChildren(paragraph(error.message)); say(error.message); });
+
 

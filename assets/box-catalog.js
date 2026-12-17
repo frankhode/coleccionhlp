@@ -1,5 +1,6 @@
+import {openMeasurementSync,applySharedMeasurements} from './measurement-sync.js?v=20261217-unify';
 import { renderInventoryEditor } from './inventory-editor.js';
-import { saveQuickInventory, barcodeMatch, linkBoxParent, boxParentSys } from './inventory-model.js';
+import { saveQuickInventory, barcodeMatch, linkBoxParent, boxParentSys } from './inventory-model.js?v=20261217-unify';
 import { renderAlbumWorkspace } from './album-workspace.js?v=20261204-index';
 import { barcodeKey, boxNumber, recordBarcode, boxRecords, readMeasurements, planMeasurementImport, applyMeasurementImport, upsertBoxRecord, linkedAssets, summarizeBox, summaryText, recordsCsv, shapeNames } from './box-catalog-model.js';
 
@@ -17,7 +18,7 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
   const shell = el('section', null, 'bc-shell'), header = el('header', null, 'bc-header'), heading = el('div');
   const title = el('h1', 'Inventario y álbumes'); title.id = 'bc-title';
   heading.append(el('span', 'COLECCIÓN HLP · MESA DE TRABAJO', 'bc-eyebrow'), title);
-  const status = el('p', 'Borrador guardado en este navegador. Usá «Publicar cambios» para llevarlo a GitHub.', 'bc-status'); status.setAttribute('role', 'status');
+  const status = el('p', 'HLP guarda la catalogación. Usá «Unificar con Medidas» para cotejar las medidas y «Publicar cambios» al terminar.', 'bc-status'); status.setAttribute('role', 'status');
   header.append(heading, button('Cerrar', () => close(), 'bc-quiet'));
   const toolbar = el('div', null, 'bc-toolbar'), boxLabel = el('label', 'Caja', 'bc-box-label'), boxSelect = el('select'); boxSelect.id = 'bc-box'; boxLabel.htmlFor = boxSelect.id;
   boxSelect.append(new Option('Elegir una caja…', ''));
@@ -33,7 +34,10 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
   const summaryButton = button('Resumen de caja', async () => { if (await flush()) renderSummary(); });
   const extra = el('details', null, 'bc-extra'), extraSummary = el('summary', 'Más opciones'), extraControls = el('div', null, 'bc-extra-controls'); extra.append(extraSummary, extraControls);
   const albumButton = button('Preparar hojas A4', () => showAlbum());
-  actions.append(newButton, albumButton, summaryButton, extra);
+  const unifyButton=button('Unificar con Medidas',()=>{
+    if(!boxId)return;stopMeasurementLink?.();stopMeasurementLink=openMeasurementSync({getData:data,getBoxId:()=>boxId,ensureSaved:flush,onStatus:say,onResult:async(result,context)=>{const merged=applySharedMeasurements(data(),context.boxId,result.photos,{...context,...result,actor:workspace.actor.name});await persist(merged.data,'Unificar medidas por barcode');refreshCounts();refreshList();say(`${merged.synced} medidas cotejadas con Medidas · ${merged.conflicts} diferencias pendientes. Publicá los cambios de HLP al terminar.`);}});
+  },'bc-primary');
+  actions.append(newButton, albumButton, unifyButton, summaryButton, extra);
   extraControls.append(importButton, measuresLink, button('Exportar fichas CSV', async () => { if (await flush()) download(recordsCsv(filtered()), filename('fichas.csv'), 'text/csv;charset=utf-8'); }), button('Exportar caja JSON', async () => { if (await flush()) download(JSON.stringify({ format: 'hlp-box-catalog', version: 1, exportedAt: new Date().toISOString(), boxId, box: data().boxes[boxId], records: boxRecords(data(), boxId) }, null, 2), filename('caja.json'), 'application/json'); }));
   const parentLabel = el('label', 'SYS Aleph de esta caja'), parentInput = el('input'); parentInput.setAttribute('aria-label', 'SYS Aleph de esta caja'); parentInput.placeholder = 'Vincular cuando el registro esté importado en HLP'; parentLabel.append(parentInput);
   const linkParent = button('Vincular registro de caja y actualizar analíticas', async () => {
@@ -57,6 +61,7 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
   sidebar.append(filters, listLabel, list);
   const panel = el('main', null, 'bc-editor'); body.append(sidebar, panel); shell.append(header, status, toolbar, counts, actions, body); dialog.append(shell); document.body.append(dialog);
   let draft = null, dirty = false, busy = false, summaryDirty = false, summaryInput = null, summaryScope = null, currentAsset = 0;
+  let stopMeasurementLink=null;
   let mode = 'none', quick = null, quickExistingId = null, currentGroup = '', lastQuick = null, keepMeasures = false, keepCreator = false, albumCleanup = null;
   const sessionGroups = new Map();
   const filename = tail => `hlp-caja-${boxNumber(boxId).replace(/[^\w-]/g, '_')}-${tail}`;
@@ -99,7 +104,7 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
   async function close() {
     if (busy) return;
     if (!(await flush()) && !window.confirm('La ficha no se pudo guardar. ¿Cerrar y descartar los cambios de esta pantalla?')) return;
-    albumCleanup?.(); dialog.close(); dialog.remove(); onClose(); previousFocus?.focus();
+    stopMeasurementLink?.();albumCleanup?.(); dialog.close(); dialog.remove(); onClose(); previousFocus?.focus();
   }
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   dialog.addEventListener('keydown', event => {
@@ -169,6 +174,8 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
   }
   function refreshCounts() {
     const records = boxRecords(data(), boxId), s = summarizeBox(records, api.value.assets); counts.replaceChildren();
+    const pending=records.filter(r=>r.boxWork?.measurement&&(!r.boxWork.measurementRemoteUpdatedAt||r.boxWork.measurementSyncState!=='synced')).length;
+    const badge=el('div',null,'bc-measure-sync');badge.append(el('strong',String(pending)),el('span','medidas pendientes de cotejo'));counts.append(badge);
     for (const [value, label] of [[s.total, s.total === 1 ? 'fotografía' : 'fotografías'], [s.measured, 'con medidas'], [records.filter(r => r.creator).length, 'con autor'], [records.filter(r => r.boxWork?.transcription || r.frontText || r.backText).length, 'con texto']]) {
       const item = el('div'); item.append(el('strong', String(value)), el('span', label)); counts.append(item);
     }
@@ -389,3 +396,4 @@ export function openBoxCatalog({ workspace, api, localImages, initialBox = '', o
   }
   refreshBox(); dialog.showModal(); if (boxId) quick?.focusCode(); else boxSelect.focus();
 }
+
