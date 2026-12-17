@@ -59,6 +59,8 @@ export function createRecordView(React, ReactDOM) {
     const [filters, setFilters] = useState(initial.filters || {});
     const [page, setPage] = useState(initial.page || 1), [pageSize, setPageSize] = useState(initial.pageSize || 24);
     const [size, setSize] = useState(initial.size || 'medium');
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const filterMenu = useRef(null), filterButton = useRef(null);
     const [tab, setTab] = useState('gallery'), [selected, setSelected] = useState(null);
     const [assets, setAssets] = useState(null), [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
     const remembered = useRef(initial), restored = useRef(false);
@@ -85,6 +87,24 @@ export function createRecordView(React, ReactDOM) {
     const vocabulary = key => [...new Set(entries.flatMap(item => key === 'author'
       ? [imageBibliography(item).author] : relatedTerms(item).subjects).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
     const authors = vocabulary('author'), subjects = vocabulary('subject');
+    useEffect(() => {
+      if (!filtersOpen) return;
+      const outside = event => { if (!filterMenu.current?.contains(event.target)) setFiltersOpen(false); };
+      const escape = event => {
+        if (event.key === 'Escape') {
+          event.preventDefault(); event.stopPropagation(); setFiltersOpen(false); filterButton.current?.focus();
+        }
+      };
+      document.addEventListener('pointerdown', outside);
+      document.addEventListener('focusin', outside);
+      document.addEventListener('keydown', escape, true);
+      return () => {
+        document.removeEventListener('pointerdown', outside);
+        document.removeEventListener('focusin', outside);
+        document.removeEventListener('keydown', escape, true);
+      };
+    }, [filtersOpen]);
+    const activeFilters = Object.entries(filters).filter(([key, value]) => key !== 'query' && value).length;
     const filter = (key, value) => { setFilters(previous => ({ ...previous, [key]: value })); setPage(1); };
     const clear = () => { setFilters({}); setPage(1); };
     const navigate = delta => {
@@ -138,23 +158,30 @@ export function createRecordView(React, ReactDOM) {
       Array.from({ length: pagination.pages }, (_, i) => h('option', { key: i + 1, value: i + 1 }, i + 1))), ` de ${pagination.pages}`),
       h('button', { type: 'button', disabled: pagination.page === pagination.pages, onClick: () => changePage(pagination.page + 1) }, 'Siguiente →'));
     const gallery = h(React.Fragment, null,
-      h('div', { className: 'hlp-collection-filters' },
-        h('label', { className: 'hlp-collection-search' }, 'Buscar en este registro', h('input', { type: 'search', value: filters.query || '',
-          placeholder: 'Título, tema, texto o nombre de archivo…', onChange: event => filter('query', event.target.value) })),
-        authors.length > 0 && h('label', null, 'Autor', h('select', { value: filters.author || '', onChange: event => filter('author', event.target.value) },
-          h('option', { value: '' }, 'Todos'), authors.map(value => h('option', { key: value, value }, value)))),
-        subjects.length > 0 && h('label', null, 'Tema', h('select', { value: filters.subject || '', onChange: event => filter('subject', event.target.value) },
-          h('option', { value: '' }, 'Todos'), subjects.map(value => h('option', { key: value, value }, value)))),
-        h('label', { className: 'hlp-collection-year' }, 'Desde', h('input', { type: 'number', inputMode: 'numeric', min: 1700, max: 2099,
-          value: filters.from || '', onChange: event => filter('from', event.target.value), placeholder: 'Año' })),
-        h('label', { className: 'hlp-collection-year' }, 'Hasta', h('input', { type: 'number', inputMode: 'numeric', min: 1700, max: 2099,
-          value: filters.to || '', onChange: event => filter('to', event.target.value), placeholder: 'Año' })),
-        Object.values(filters).some(Boolean) && h('button', { type: 'button', onClick: clear }, 'Limpiar filtros')),
-      h('div', { className: 'hlp-collection-display' },
-        h('p', { role: 'status' }, assets ? `${filtered.length} de ${entries.length} fotografías` : 'Cargando fotografías…'),
-        h('label', null, 'Miniaturas', h('select', { value: size, onChange: event => setSize(event.target.value) },
+      h('div', { className: 'hlp-collection-toolbar' },
+        h('label', { className: 'hlp-collection-search' },
+          h('span', { className: 'hlp-collection-sr-only' }, 'Buscar en este registro'),
+          h('input', { type: 'search', value: filters.query || '',
+            placeholder: 'Buscar en este registro…', onChange: event => filter('query', event.target.value) })),
+        h('div', { className: 'hlp-collection-filter-menu', ref: filterMenu },
+          h('button', { type: 'button', ref: filterButton, className: 'hlp-collection-filter-toggle',
+            'aria-expanded': filtersOpen, 'aria-controls': 'hlp-collection-filters',
+            onClick: () => setFiltersOpen(value => !value) }, 'Filtros', activeFilters ? ` (${activeFilters})` : ''),
+          filtersOpen && h('div', { id: 'hlp-collection-filters', className: 'hlp-collection-filters',
+            role: 'region', 'aria-label': 'Filtros del registro' },
+            authors.length > 0 && h('label', null, 'Autor', h('select', { value: filters.author || '', onChange: event => filter('author', event.target.value) },
+              h('option', { value: '' }, 'Todos'), authors.map(value => h('option', { key: value, value }, value)))),
+            subjects.length > 0 && h('label', null, 'Tema', h('select', { value: filters.subject || '', onChange: event => filter('subject', event.target.value) },
+              h('option', { value: '' }, 'Todos'), subjects.map(value => h('option', { key: value, value }, value)))),
+            h('label', { className: 'hlp-collection-year' }, 'Desde', h('input', { type: 'number', inputMode: 'numeric', min: 1700, max: 2099,
+              value: filters.from || '', onChange: event => filter('from', event.target.value), placeholder: 'Año' })),
+            h('label', { className: 'hlp-collection-year' }, 'Hasta', h('input', { type: 'number', inputMode: 'numeric', min: 1700, max: 2099,
+              value: filters.to || '', onChange: event => filter('to', event.target.value), placeholder: 'Año' })))),
+        Object.values(filters).some(Boolean) && h('button', { type: 'button', className: 'hlp-collection-clear', onClick: clear }, 'Limpiar filtros'),
+        h('p', { className: 'hlp-collection-count', role: 'status' }, assets ? `${filtered.length} de ${entries.length} fotografías` : 'Cargando…'),
+        h('label', { className: 'hlp-collection-size' }, 'Miniaturas', h('select', { value: size, onChange: event => setSize(event.target.value) },
           [['small', 'Pequeñas'], ['medium', 'Medianas'], ['large', 'Grandes'], ['xlarge', 'Muy grandes']].map(([value, text]) => h('option', { key: value, value }, text)))),
-        h('label', null, 'Por página', h('select', { value: pageSize, onChange: event => { setPageSize(Number(event.target.value)); setPage(1); } },
+        h('label', { className: 'hlp-collection-page-size' }, 'Por página', h('select', { value: pageSize, onChange: event => { setPageSize(Number(event.target.value)); setPage(1); } },
           [12, 24, 48].map(value => h('option', { key: value, value }, value))))),
       h('section', { className: 'hlp-collection-viewport', ref: viewport,
         onScroll: event => { remembered.current.scroll = event.currentTarget.scrollTop; }, 'aria-label': 'Fotografías del registro' },
@@ -173,15 +200,15 @@ export function createRecordView(React, ReactDOM) {
       h('dialog', { className: 'hlp-record-collection', ref: dialog, 'aria-labelledby': 'hlp-collection-title',
         onCancel: event => { event.preventDefault(); close(); },
         onClick: event => { if (event.target === event.currentTarget) close(); } },
-      h('header', { className: 'hlp-collection-heading' }, h('div', null,
-        h('p', { className: 'hlp-collection-kicker' }, 'COLECCIÓN HLP · VISTA DE COLECCIÓN'),
-        h('h1', { id: 'hlp-collection-title' }, record.cardTitle || record.title),
-        h('p', null, caption || `${entries.length} fotografías`, ` · ${published.length} analíticas`)),
-      h('button', { type: 'button', className: 'hlp-collection-close', 'aria-label': 'Cerrar colección', onClick: close, autoFocus: true }, '×')),
-      h('nav', { className: 'hlp-collection-tabs', role: 'tablist', 'aria-label': 'Contenido del registro' },
-        tabButton('gallery', 'Fotografías'), tabButton('about', 'Sobre este registro'),
-        canEdit && tabButton('settings', 'Administración'),
-        canEdit && (tab === 'edit' || isEditing) && tabButton('edit', 'Editar analítica')),
+      h('header', { className: 'hlp-collection-heading' },
+        h('div', { className: 'hlp-collection-heading-text' },
+          h('h1', { id: 'hlp-collection-title', title: record.title }, record.cardTitle || record.title),
+          h('p', null, caption || `${entries.length} fotografías`, ` · ${published.length} analíticas`)),
+        h('nav', { className: 'hlp-collection-tabs', role: 'tablist', 'aria-label': 'Contenido del registro' },
+          tabButton('gallery', 'Fotografías'), tabButton('about', 'Sobre este registro'),
+          canEdit && tabButton('settings', 'Administración'),
+          canEdit && (tab === 'edit' || isEditing) && tabButton('edit', 'Editar analítica')),
+        h('button', { type: 'button', className: 'hlp-collection-close', 'aria-label': 'Cerrar colección', onClick: close, autoFocus: true }, '×')),
       h('div', { id: 'hlp-collection-panel', role: 'tabpanel', 'aria-labelledby': `hlp-collection-tab-${tab}`,
         className: `hlp-collection-panel hlp-collection-panel-${tab}`,
         onClickCapture: event => {
