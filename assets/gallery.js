@@ -31,7 +31,8 @@ export function galleryEntries(records, assets, analytics = []) {
     .map(asset => {
       const companions = asset.pairId ? groups.get(`${asset.sys}:${asset.pairId}`) : [asset];
       const images = [asset, ...companions.filter(image => image.id !== asset.id)
-        .sort((a, b) => (a.groupOrder ?? a.sortOrder) - (b.groupOrder ?? b.sortOrder))];
+        .sort((a, b) => Number(a.face === 'other-detail') - Number(b.face === 'other-detail')
+          || (a.groupOrder ?? a.sortOrder) - (b.groupOrder ?? b.sortOrder))];
       const analytic = images.map(image => descriptions.get(`${record.sys}:${image.id}`)).find(Boolean);
       return { asset, images, record, items, analytic, hasDescriptions: describedRecords.has(record.sys),
         title: analytic?.title || record.cardTitle || record.title || 'Sin título' };

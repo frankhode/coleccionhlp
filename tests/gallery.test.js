@@ -65,3 +65,10 @@ test('record order is retained and records without images produce no tiles', () 
     [image('a'), image('b', '', null, 0, '002')]);
   assert.deepEqual(entries.map(entry => entry.asset.id), ['b', 'a']);
 });
+
+test('a photograph with a reverse and a clipping keeps the reverse before the complementary view', () => {
+  const entries = galleryEntries([{ record }], [image('front', 'front', 'p', 500), image('back', 'back', 'p', 501),
+    { ...image('clipping', 'other-detail', 'p', 502), groupOrder: 2 }]);
+  assert.equal(entries.length, 1);
+  assert.deepEqual(entries[0].images.map(item => item.id), ['front', 'back', 'clipping']);
+});
