@@ -5,7 +5,7 @@ import { createGallery } from './gallery.js?v=20261217-collection';
 import { createRecordView } from './record-view.js?v=20261217-compact';
 import { createCatalogControls, installMenuDismissal } from './catalog-controls.js?v=20261130-viewer-toolbar';
 import { openDatabase, WorkspaceStore, Workspace, createWorkspace, exclusive, ConflictError } from './store.js';
-import { GitHub } from './github.js';
+import { GitHub } from './github.js?v=20261217-draft-recovery';
 import { LocalImages } from './images.js';
 import { BrowserAPI } from './api.js?v=20261203-inventory';
 
@@ -215,12 +215,24 @@ function login() {
       const head = await github.head();
       const database = await ensureStore();
       let saved = await database.read();
+      let recoveredPresentation = false;
       if (saved?.dirty) {
         error.textContent = '';
-        if (saved.baseCommit !== head && await github.sameCatalog(saved.baseCommit, head).catch(() => false)) {
-          saved = { ...saved, baseCommit: head };
+        const original = saved;
+        if (saved.baseCommit !== head) {
+          if (await github.sameCatalog(saved.baseCommit, head).catch(() => false)) saved = { ...saved, baseCommit: head };
+          else {
+            try {
+              const recovered = await github.recoverPresentationDraft(saved, head, actor.name);
+              if (recovered) { saved = recovered; recoveredPresentation = true; }
+            } catch (failure) { say(failure.message + ' El borrador original sigue guardado.'); }
+          }
         }
-        saved = await chooseDraft(saved, head);
+        saved = await chooseDraft(saved, head, recoveredPresentation);
+        if (saved) {
+          saved = { ...saved, revision: original.revision + 1 };
+          await database.write(saved, original.revision);
+        }
       } else saved = null;
       const published = saved || createWorkspace(...await (async () => { const p = await github.load(head); return [p.state, p.assets, head]; })());
       // Reserve a revision immediately, so competing tabs cannot silently replace drafts.
@@ -233,6 +245,7 @@ function login() {
       api = new BrowserAPI({ workspace, actor, localImages, baseURL });
       if (saved && saved.baseCommit !== head) say('Se recuperó un borrador basado en una versión anterior de GitHub. Podés revisarlo y exportarlo; la publicación está bloqueada hasta resolver esa diferencia.');
       await mount();
+      if (recoveredPresentation && saved) say('Borrador recuperado: se incorporó la presentación nueva de GitHub y se conservaron tus altas, ediciones e imágenes. Ya podés publicar los cambios.');
       navigator.storage?.persist?.().catch(() => {});
     } catch (failure) {
       input.value = ''; if (github) github.token = '';
@@ -241,9 +254,9 @@ function login() {
   };
 }
 
-function chooseDraft(saved, head) {
+function chooseDraft(saved, head, recoveredPresentation = false) {
   return new Promise(resolve => {
-    const actions = modal('Hay un borrador guardado', `Último cambio: ${new Date(saved.changedAt).toLocaleString('es-AR')}.${saved.baseCommit !== head ? ' GitHub tiene cambios posteriores: podés recuperar y exportar este borrador, pero no sobrescribir la versión nueva.' : ''}`);
+    const actions = modal('Hay un borrador guardado', `Último cambio: ${new Date(saved.changedAt).toLocaleString('es-AR')}.${recoveredPresentation ? ' Se combinaron las opciones de vista nuevas con tu borrador. Se conservaron tus datos y una copia anterior para recuperar.' : ''}${saved.baseCommit !== head ? ' GitHub tiene cambios posteriores: podés recuperar y exportar este borrador, pero no sobrescribir la versión nueva.' : ''}`);
     const onClose = () => resolve(saved);
     dialog.addEventListener('close', onClose, { once: true });
     actions.append(button('Recuperar borrador', () => { dialog.removeEventListener('close', onClose); dialog.close(); resolve(saved); }));
