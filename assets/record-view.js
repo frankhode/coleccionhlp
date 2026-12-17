@@ -1,4 +1,4 @@
-import { galleryEntries, createImageComponents, imageBibliography, relatedTerms } from './gallery.js?v=20261217-collection';
+import { galleryEntries, createImageComponents, imageBibliography, relatedTerms, imageDocumentation, imageYearRange } from './gallery.js?v=20261217-caja82';
 
 export const recordViewOptions = [
   ['standard', 'Habitual · ficha desplegable'],
@@ -14,14 +14,14 @@ export function filterCollectionEntries(entries, filters = {}) {
   return entries.filter(entry => {
     const description = entry.analytic || entry.record;
     const terms = relatedTerms(entry);
-    const years = [...String(description.date || '').matchAll(/(?:17|18|19|20)\d{2}/g)].map(match => Number(match[0]));
+    const range = imageYearRange(entry);
     const from = Number(filters.from) || null, to = Number(filters.to) || null;
     return includes([description.author], filters.author)
       && includes(terms.subjects, filters.subject) && includes(terms.genres, filters.genre)
-      && (!(from || to) || years.some(year => (!from || year >= from) && (!to || year <= to)))
+      && (!(from || to) || range && (!from || range.to >= from) && (!to || range.from <= to))
       && includes([entry.title, description.author, description.date, description.notes,
         description.barcode, description.itemBarcode, description.physical,
-        ...terms.subjects, ...terms.genres, ...entry.images.map(image => image.originalName)], filters.query);
+        ...terms.subjects, ...terms.genres, ...imageDocumentation(entry).map(([, value]) => value), ...entry.images.map(image => image.originalName)], filters.query);
   });
 }
 

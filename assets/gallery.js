@@ -45,18 +45,18 @@ export function filterGalleryEntries(entries, filters = {}) {
   return entries.filter(({ record, analytic, items, asset, hasDescriptions }) => {
     const subjects = [...(record.access || []), ...(analytic?.subjects || [])];
     const genres = [...(record.genres || []), ...(analytic?.genres || [])];
-    const dates = [record.date, record.title, analytic?.date].filter(Boolean).join(' ');
-    const years = [...dates.matchAll(/(?:17|18|19|20)\d{2}/g)].map(match => Number(match[0]));
+    const range = imageYearRange({ record, analytic });
     // A MARC contents list describes the whole set. Searching it on every tile
     // would make a hit in one published analytic retrieve all its siblings.
     const extraFields = [...(record.notes || []), ...(record.allFields || [])]
       .filter(value => !hasDescriptions || !/\s--\s/.test(value));
     return includes([record.author, record.responsibility, analytic?.author], filters.author)
       && includes(subjects, filters.subject) && includes(genres, filters.genre)
-      && (!from && !to || years.some(year => (!from || year >= from) && (!to || year <= to)))
+      && (!from && !to || range && (!from || range.to >= from) && (!to || range.from <= to))
       && includes([record.sys, record.title, record.author, record.responsibility, record.date, record.physical,
         ...extraFields, ...(record.locations || []),
-        ...subjects, ...genres, analytic?.title, analytic?.author, analytic?.date, analytic?.notes,
+        ...subjects, ...genres, analytic?.title, analytic?.author, analytic?.date, analytic?.notes, analytic?.barcode,
+        analytic?.itemBarcode, analytic?.physical, ...imageDocumentation({ analytic }).map(([, value]) => value),
         ...items.flatMap(item => [item.barcode, item.location]), asset.originalName], filters.query);
   });
 }
@@ -75,6 +75,23 @@ export function imageBibliography(entry) {
     author: description.author || '', date: description.date || '', physical: description.physical || '',
     notes: typeof description.notes === 'string' ? description.notes : '',
   };
+}
+
+export function imageDocumentation(entry) {
+  const value = entry.analytic;
+  if (!value) return [];
+  return [['Inventario', value.barcode || value.itemBarcode], ['Tipo de fecha', value.dateKind],
+    ['Fundamento de la fecha', value.dateSource], ['Posible autor o marca', value.authorPossible],
+    ['Tipo de imagen', value.imageClass], ['Encuadre', value.framing], ['Pose', value.pose],
+    ['Objetos', (value.objects || []).join(' · ')], ['Observaciones', value.descriptionNotes],
+    ['Texto del recorte asociado', value.complementText]].filter(([, text]) => text);
+}
+
+export function imageYearRange(entry) {
+  const description = entry.analytic || entry.record;
+  if (description.dateFrom) return { from: Number(description.dateFrom), to: Number(description.dateTo || description.dateFrom) };
+  const years = [...String(description.date || '').matchAll(/(?:17|18|19|20)\d{2}/g)].map(match => Number(match[0]));
+  return years.length ? { from: Math.min(...years), to: /^década de /i.test(description.date) ? Math.min(...years) + 9 : Math.max(...years) } : null;
 }
 
 export function createImageComponents(React, ReactDOM) {
@@ -178,6 +195,8 @@ export function createImageComponents(React, ReactDOM) {
       date && h('p', { className: 'hlp-image-date' }, date),
       physical && h('p', { className: 'hlp-image-physical' }, physical),
       notes && h('p', { className: 'hlp-image-notes' }, notes),
+      imageDocumentation(entry).length > 0 && h('dl', { className: 'hlp-image-documentation' },
+        imageDocumentation(entry).map(([label, value]) => h(React.Fragment, { key: label }, h('dt', null, label), h('dd', null, value)))),
       (terms.subjects.length > 0 || terms.genres.length > 0) && h('section', { className: 'hlp-image-related' },
         h('h3', null, 'Seguir explorando'),
         h('div', null,

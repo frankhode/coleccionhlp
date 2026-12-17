@@ -1,0 +1,21 @@
+{
+  "boxId": "box-82",
+  "parentSys": "001683234",
+  "sourceName": "Caja82_cotejada_limpia_corregida.json",
+  "sourceSha256": "9075c8f9e14590d4be39425e1d68df86245e707f646571c9de0294f58daafb9d",
+  "importedAt": "2026-12-17T22:45:30.869Z",
+  "previousVersion": 1293,
+  "resultingVersion": 1294,
+  "records": 325,
+  "images": 625,
+  "withoutBack": 26,
+  "documented": 68,
+  "estimated": 257,
+  "added": 325,
+  "updated": 0,
+  "unchanged": 0,
+  "imageBytes": 53921334,
+  "preservedAlephItems": 1015,
+  "preservedHousingAndMeasurements": true,
+  "repeatedImportIsUnchanged": true
+}

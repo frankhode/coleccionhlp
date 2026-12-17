@@ -1,8 +1,8 @@
-import { openBoxCatalog } from './box-catalog.js?v=20261217-unify';
-import { openFieldEntry } from './field-entry.js?v=20261204-fields';
+import { openBoxCatalog } from './box-catalog.js?v=20261217-caja82';
+import { openFieldEntry } from './field-entry.js?v=20261217-caja82';
 import { config } from './config.js';
-import { createGallery } from './gallery.js?v=20261217-collection';
-import { createRecordView } from './record-view.js?v=20261217-compact';
+import { createGallery } from './gallery.js?v=20261217-caja82';
+import { createRecordView } from './record-view.js?v=20261217-caja82';
 import { createCatalogControls, installMenuDismissal } from './catalog-controls.js?v=20261130-viewer-toolbar';
 import { openDatabase, WorkspaceStore, Workspace, createWorkspace, exclusive, ConflictError } from './store.js';
 import { GitHub } from './github.js?v=20261217-draft-recovery';
@@ -173,7 +173,7 @@ async function mount() {
   window.HLP_CREATE_CATALOG_CONTROLS = createCatalogControls;
   installMenuDismissal(document);
   window.HLP_LOCAL_IMAGE = image => localImages.url(api.value.assets[image.id] || image);
-  const script = document.createElement('script'); script.src = new URL('assets/legacy.js?v=20261217-collection', baseURL);
+  const script = document.createElement('script'); script.src = new URL('assets/legacy.js?v=20261217-caja82', baseURL);
   script.onload = () => window.HLP_MOUNT();
   script.onerror = () => say('No se pudo cargar la interfaz. Recargá la página.');
   document.body.append(script);

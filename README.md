@@ -41,3 +41,11 @@ En administración, cada tarjeta bibliográfica permite elegir **Vista del regis
 **Abrir colección**, o pulsar su portada, abre una ventana amplia con fotografías paginadas, búsqueda dentro del conjunto, filtros de autor, tema y años, y tamaños de miniatura ajustables. **Sobre este registro** conserva la descripción bibliográfica completa. Cada miniatura representa una fotografía y permite alternar sus vistas vinculadas; las analíticas que agrupan varias fotografías conservan su agrupación. Al recorrer fotos se mantiene la selección filtrada y al cerrar la foto se vuelve a la galería.
 
 En la ficha de una imagen, **Editar analítica** abre el editor existente dentro de la ventana. La pestaña **Administración** permite cambiar la presentación o crear una analítica. Las cargas de imágenes y los cambios de descripción siguen el flujo de borrador y publicación habitual.
+
+## Analíticas revisadas de la caja 82
+
+La caja 82 está vinculada al registro Aleph **001683234**. Sus 325 fichas individuales reciben los títulos, autorías, fechas y transcripciones del JSON revisado y corregido. Las 625 imágenes se vinculan usando las referencias explícitas de cada ficha: 325 frentes, 299 reversos y un recorte complementario dentro de FO104238. El registro abre con la vista de colección.
+
+Las medidas y las ubicaciones de guarda se conservan desde las fichas actuales de HLP. Las fechas consignadas y estimadas mantienen su fundamento; las posibles autorías o marcas se muestran separadas del autor identificado. La ficha de imagen permite consultar inventario, medidas, transcripciones y características individuales. Las búsquedas de años dentro de una década usan el intervalo de esa década, sin reemplazar la fecha literal.
+
+La procedencia, el registro revisado original y los valores descriptivos anteriores se conservan en cada ficha. El resumen de incorporación está en `data/imports/caja82-reviewed.json`. `tools/import-reviewed-box.mjs` permite ensayar incorporaciones sin escribir; requiere un registro bibliográfico real ya importado y sólo escribe con `--apply`. Una repetición del mismo lote conserva identidades y no duplica fichas. Las ediciones posteriores incompatibles quedan para cotejo.
