@@ -1,6 +1,6 @@
 import {openMeasurementSync,applySharedMeasurements} from './measurement-sync.js?v=20261217-unify';
 import { renderInventoryEditor } from './inventory-editor.js';
-import { saveQuickInventory, barcodeMatch, linkBoxParent, boxParentSys } from './inventory-model.js?v=20261217-unify';
+import { saveQuickInventory, barcodeMatch, linkBoxParent, boxParentSys } from './inventory-model.js?v=20261217-caja82';
 import { renderAlbumWorkspace } from './album-workspace.js?v=20261204-index';
 import { barcodeKey, boxNumber, recordBarcode, boxRecords, readMeasurements, planMeasurementImport, applyMeasurementImport, upsertBoxRecord, linkedAssets, summarizeBox, summaryText, recordsCsv, shapeNames } from './box-catalog-model.js';
 

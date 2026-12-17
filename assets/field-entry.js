@@ -1,6 +1,6 @@
-import { entryFields, entryField, entryValue, findEntry, saveEntryField } from './field-entry-model.js';
+import { entryFields, entryField, entryValue, findEntry, saveEntryField } from './field-entry-model.js?v=20261217-caja82';
 import { recordBarcode, boxNumber } from './box-catalog-model.js';
-import { quickValues } from './inventory-model.js';
+import { quickValues } from './inventory-model.js?v=20261217-caja82';
 
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
 function button(label, action, cls = '') { const n = el('button', label, cls); n.type = 'button'; n.onclick = action; return n; }

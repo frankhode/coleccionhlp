@@ -106,3 +106,20 @@ test('new analytic uploads remain selected until saving, without inventing a sav
   assert.equal(workspace.value.state.data.analyticRecords.length, 2);
   assert.equal(workspace.value.state.version, 1);
 });
+
+test('editing a reviewed analytic retains inventory links, dimensions, date evidence and uncertain author metadata', async () => {
+  const original = { id: 'reviewed', parentSys: '001', source: 'inventory', sourceKey: 'inventory:photo', sourceCatalogRecordId: 'photo',
+    itemBarcode: 'FO103314', barcode: 'FO103314', inventoryTitle: 'Título de inventario', title: 'Título de inventario',
+    physical: '183 × 98 mm', measurement: { height: 183, width: 98 }, dateKind: 'Estimada', dateSource: 'Estimación visual',
+    authorPossible: 'C. Cappelli [?]', digitalAssetIds: ['front'], subjects: [], genres: [], createdAt: 'before' };
+  let saved;
+  const edit = source.slice(source.indexOf('async function Gy('), source.indexOf('async function $g('));
+  const context = vm.createContext({ c: { analyticRecords: [original] }, Ct: { ...original, title: 'Título corregido' },
+    Mo: 'reviewed', We: [original], Ue: { email: 'Fran' }, Date, crypto,
+    Ot: async data => { saved = data; return true; }, _e() {}, Yn() {} });
+  vm.runInContext(edit, context); await context.Gy();
+  for (const key of ['sourceCatalogRecordId', 'itemBarcode', 'barcode', 'physical', 'measurement', 'dateKind', 'dateSource', 'authorPossible', 'inventoryTitle']) {
+    assert.deepEqual(saved.analyticRecords[0][key], original[key], key);
+  }
+  assert.equal(saved.analyticRecords[0].title, 'Título corregido');
+});

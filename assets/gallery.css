@@ -84,3 +84,8 @@
  .hlp-image-position{display:none}
 }
 @media(prefers-reduced-motion:reduce){.hlp-gallery-tile img,.hlp-gallery-title{transition:none}}
+
+.hlp-image-notes{white-space:pre-line;line-height:1.6;overflow-wrap:anywhere}
+.hlp-image-documentation{margin:20px 0 0;font-size:.85rem;line-height:1.5}
+.hlp-image-documentation dt{margin-top:15px;color:#6b776e;font-size:.75rem}
+.hlp-image-documentation dd{margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere}

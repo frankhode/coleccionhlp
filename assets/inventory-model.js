@@ -1,3 +1,4 @@
+import { syncReviewedEvidence } from './photograph-description.js?v=20261217-caja82';
 import {measurementSignature} from './measurement-sync.js?v=20261217-unify';
 import { barcodeKey, boxNumber, recordBarcode, boxRecords, belongsToBox, upsertBoxRecord, dateInterval, linkedAssets } from './box-catalog-model.js';
 import { quadGeometry, validateShape } from './album-shape.js';
@@ -91,6 +92,7 @@ function syncInventoryAnalytic(data, record, assets, actor) {
     createdAt: existing?.createdAt || now, updatedAt: now, createdBy: existing?.createdBy || actor };
   const index = data.analyticRecords.findIndex(r => r.id === analytic.id);
   if (index < 0) data.analyticRecords.push(analytic); else data.analyticRecords[index] = analytic;
+  syncReviewedEvidence(record, data.analyticRecords);
 }
 export function linkBoxParent(data, boxId, sys, assets = {}, actor = '') {
   sys = text(sys); if (/^\d{1,9}$/.test(sys)) sys = sys.padStart(9, '0');

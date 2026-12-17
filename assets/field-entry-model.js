@@ -1,5 +1,6 @@
+import { syncReviewedEvidence, reviewedTranscription } from './photograph-description.js?v=20261217-caja82';
 import { barcodeKey, recordBarcode, dateInterval, linkedAssets } from './box-catalog-model.js';
-import { quickMeasurement, inventoryTranscription } from './inventory-model.js';
+import { quickMeasurement, inventoryTranscription } from './inventory-model.js?v=20261217-caja82';
 
 // Item description fields across all catalog profiles, plus inventory and housing.
 // Record IDs, audit timestamps and parent bibliographic records are not editable fields.
@@ -121,7 +122,7 @@ function checkYears(record) {
 }
 function syncAnalytic(data, record, field, assets, actor) {
   const mapped = { creator: 'author', date: 'date', title: 'title', subjects: 'subjects', genres: 'genres',
-    'boxWork.transcription': 'notes', frontText: 'notes', backText: 'notes' };
+    'boxWork.transcription': 'notes', frontText: 'notes', backText: 'notes', mountText: 'notes', marks: 'notes' };
   const key = mapped[field];
   if (!key && field !== 'barcode') return;
   const matches = (data.analyticRecords || []).filter(a => a.source === 'inventory' &&
@@ -187,6 +188,8 @@ export function saveEntryField(data, { barcode, field: key, value, expectedId },
   next.catalogRecords ||= [];
   const index = next.catalogRecords.findIndex(r => r.id === record.id);
   if (index < 0) next.catalogRecords.push(record); else next.catalogRecords[index] = record;
+  if (record.reviewedImport && ['frontText', 'backText', 'mountText', 'marks'].includes(key)) record.boxWork.transcription = reviewedTranscription(record);
   syncAnalytic(next, record, key, assets, actor);
+  syncReviewedEvidence(record, next.analyticRecords);
   return { data: next, record };
 }
