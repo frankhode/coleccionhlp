@@ -1,5 +1,6 @@
 import { config } from './config.js';
 import { ConflictError } from './store.js';
+import { reconcilePresentationDraft } from './draft-recovery.js';
 
 const ROOT = `https://api.github.com/repos/${config.owner}/${config.repository}`;
 
@@ -41,17 +42,25 @@ export class GitHub {
 
   async head() { return (await this.request(`/git/ref/heads/${config.branch}`)).object.sha; }
 
+  async catalogIdentity(sha) {
+    const commit = await this.request(`/git/commits/${sha}`);
+    const tree = await this.request(`/git/trees/${commit.tree.sha}`);
+    if (tree.truncated || !Array.isArray(tree.tree)) throw new Error('No se pudo comprobar el catálogo.');
+    const folders = Object.fromEntries(tree.tree.map(entry => [entry.path, entry]));
+    if (folders.data?.type !== 'tree') throw new Error('Faltan los datos del catálogo.');
+    return [folders.data.sha, folders.images?.sha];
+  }
+
   async sameCatalog(base, head) {
-    // Compare directory identities, including every published image, without downloading them.
-    const contents = await Promise.all([base, head].map(async sha => {
-      const commit = await this.request(`/git/commits/${sha}`);
-      const tree = await this.request(`/git/trees/${commit.tree.sha}`);
-      if (tree.truncated || !Array.isArray(tree.tree)) throw new Error('No se pudo comprobar el catálogo.');
-      const folders = Object.fromEntries(tree.tree.map(entry => [entry.path, entry]));
-      if (folders.data?.type !== 'tree') throw new Error('Faltan los datos del catálogo.');
-      return [folders.data.sha, folders.images?.sha];
-    }));
+    const contents = await Promise.all([base, head].map(sha => this.catalogIdentity(sha)));
     return contents[0].every((sha, index) => sha === contents[1][index]);
+  }
+
+  async recoverPresentationDraft(saved, head, actor = '') {
+    const [baseIdentity, latestIdentity] = await Promise.all([saved.baseCommit, head].map(sha => this.catalogIdentity(sha)));
+    if (baseIdentity[1] !== latestIdentity[1]) return null;
+    const [base, latest] = await Promise.all([saved.baseCommit, head].map(sha => this.load(sha)));
+    return reconcilePresentationDraft(saved, base, latest, head, actor);
   }
 
   async readAt(path, sha) {
