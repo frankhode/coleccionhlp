@@ -1,7 +1,8 @@
 import { openBoxCatalog } from './box-catalog.js?v=20261217-unify';
 import { openFieldEntry } from './field-entry.js?v=20261204-fields';
 import { config } from './config.js';
-import { createGallery } from './gallery.js?v=20261130-viewer-toolbar';
+import { createGallery } from './gallery.js?v=20261217-collection';
+import { createRecordView } from './record-view.js?v=20261217-collection';
 import { createCatalogControls, installMenuDismissal } from './catalog-controls.js?v=20261130-viewer-toolbar';
 import { openDatabase, WorkspaceStore, Workspace, createWorkspace, exclusive, ConflictError } from './store.js';
 import { GitHub } from './github.js';
@@ -168,10 +169,11 @@ async function mount() {
   installBridge();
   window.HLP_PUBLIC = !admin;
   window.HLP_CREATE_GALLERY = createGallery;
+  window.HLP_CREATE_RECORD_VIEW = createRecordView;
   window.HLP_CREATE_CATALOG_CONTROLS = createCatalogControls;
   installMenuDismissal(document);
   window.HLP_LOCAL_IMAGE = image => localImages.url(api.value.assets[image.id] || image);
-  const script = document.createElement('script'); script.src = new URL('assets/legacy.js?v=20261203-boxes', baseURL);
+  const script = document.createElement('script'); script.src = new URL('assets/legacy.js?v=20261217-collection', baseURL);
   script.onload = () => window.HLP_MOUNT();
   script.onerror = () => say('No se pudo cargar la interfaz. Recargá la página.');
   document.body.append(script);

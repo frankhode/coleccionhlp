@@ -33,3 +33,11 @@ Un registro bibliográfico de Aleph representa la caja; los barcodes corresponde
 **Resumen de caja** calcula cantidades y fechas, distingue las fechas estimadas y permite trabajar con una selección filtrada. **Datos ampliados** conserva el editor detallado y las funciones de imágenes. El JSON/CSV de Medidas puede importarse desde **Más opciones** para aprovechar relevamientos anteriores; la aplicación independiente sigue disponible para trabajos puntuales.
 
 Los cambios se guardan en el borrador habitual del navegador. **Publicar cambios** conserva fichas, medidas, transcripciones, analíticas, ubicaciones y miniaturas en GitHub. No se envían datos automáticamente a Aleph.
+
+## Vista de colección
+
+En administración, cada tarjeta bibliográfica permite elegir **Vista del registro → Habitual** o **Colección**. La elección se guarda en el borrador y se publica con **Publicar cambios**. El registro del viaje entre Ushuaia y el Canal de Beagle (SYS 001668046) tiene activada la vista de colección.
+
+**Abrir colección**, o pulsar su portada, abre una ventana amplia con fotografías paginadas, búsqueda dentro del conjunto, filtros de autor, tema y años, y tamaños de miniatura ajustables. **Sobre este registro** conserva la descripción bibliográfica completa. Cada miniatura representa una fotografía y permite alternar sus vistas vinculadas; las analíticas que agrupan varias fotografías conservan su agrupación. Al recorrer fotos se mantiene la selección filtrada y al cerrar la foto se vuelve a la galería.
+
+En la ficha de una imagen, **Editar analítica** abre el editor existente dentro de la ventana. La pestaña **Administración** permite cambiar la presentación o crear una analítica. Las cargas de imágenes y los cambios de descripción siguen el flujo de borrador y publicación habitual.
